@@ -732,3 +732,17 @@ export interface BalanceConfirmationRow {
   ourBalance: number | null;
   difference: number | null;
 }
+
+export interface AdminDashboard {
+  from: string;
+  months: { month: string; orders: number; sales: number; margin: number; marginPct: number | null; costCoveragePct: number | null; collected: number }[];
+  totals: { sales: number; margin: number; marginPct: number | null; costCoveragePct: number | null; collected: number; orders: number };
+  receivables: { balance: number; overdue: number };
+  topBySales: { clientId: string; name: string; rep: string | null; orders: number; sales: number; margin: number; marginPct: number | null }[];
+  topByMargin: { clientId: string; name: string; rep: string | null; orders: number; sales: number; margin: number; marginPct: number | null }[];
+  risk: {
+    nearLimit: { clientId: string; clientName: string; usagePct: number | null }[];
+    overdue: { clientId: string; clientName: string; overdue: number; maxDaysOverdue: number }[];
+  };
+  reps: { repId: string; name: string; clients: number; sales: number; margin: number; marginPct: number | null; collected: number; won: number; lost: number; winRate: number | null }[];
+}

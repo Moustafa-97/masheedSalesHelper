@@ -26,6 +26,14 @@ function contentSecurityPolicy(nonce: string, local: boolean) {
 
 // Sign-in check is optimistic only: the API verifies the session on every call.
 export function proxy(request: NextRequest) {
+  // Calls to the API (rewritten to it by next.config) carry the shared key that proves they came
+  // through this app. Whatever the browser sent under that name is replaced.
+  if (request.nextUrl.pathname.startsWith("/api/")) {
+    const headers = new Headers(request.headers);
+    headers.delete("x-internal-key");
+    if (process.env.INTERNAL_KEY) headers.set("x-internal-key", process.env.INTERNAL_KEY);
+    return NextResponse.next({ request: { headers } });
+  }
   const signedIn = request.cookies.has("access_token");
   const { pathname } = request.nextUrl;
   const isLogin = pathname === "/login";
@@ -53,7 +61,7 @@ export const config = {
   // Everything except the API rewrite, Next internals and static files.
   matcher: [
     {
-      source: "/((?!api|_next/static|_next/image|favicon.ico|.*\\.(?:png|jpg|svg|webp|ico)$).*)",
+      source: "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:png|jpg|svg|webp|ico)$).*)",
       missing: [
         { type: "header", key: "next-router-prefetch" },
         { type: "header", key: "purpose", value: "prefetch" },

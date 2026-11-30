@@ -18,7 +18,8 @@ import { CurrentUser, Roles } from '../common/auth.decorators.js';
 import { Role, User } from '../users/user.entity.js';
 import { AccountService } from './account.service.js';
 import { ClientAccountController } from './client-account.controller.js';
-import { FileStorage, LocalFileStorage } from './file-storage.js';
+import { FileStorage } from './file-storage.js';
+import { fileStorageProvider } from './r2-storage.js';
 import { FilesController } from './files.controller.js';
 import { GuaranteesController } from './guarantees.controller.js';
 import {
@@ -209,7 +210,7 @@ export class OrdersController {
     AccountService,
     OrdersService,
     OrdersExportService,
-    { provide: FileStorage, useClass: LocalFileStorage },
+    fileStorageProvider,
   ],
   exports: [AccountService, OrdersService, FileStorage],
 })

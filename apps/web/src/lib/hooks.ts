@@ -37,6 +37,7 @@ import type {
   PortalOrderRow,
   PortalStatement,
   PortalSummary,
+  AdminDashboard,
 } from "./types";
 
 export const useMe = () => useQuery({ queryKey: ["me"], queryFn: () => api<User>("/auth/me") });
@@ -171,3 +172,5 @@ export const usePortalAccount = (clientId: string, enabled: boolean) =>
   useQuery({ queryKey: ["portal-account", clientId], queryFn: () => api<PortalAccountStatus>(`/clients/${clientId}/portal-account`), enabled });
 export const useBalanceConfirmations = (clientId: string) =>
   useQuery({ queryKey: ["balance-confirmations", clientId], queryFn: () => api<BalanceConfirmationRow[]>(`/clients/${clientId}/balance-confirmations`) });
+export const useAdminDashboard = (months: number) =>
+  useQuery({ queryKey: ["dashboard", "admin", months], queryFn: () => api<AdminDashboard>(`/dashboard/admin?months=${months}`) });

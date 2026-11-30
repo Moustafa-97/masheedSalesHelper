@@ -23,7 +23,7 @@ Sales tracking for reps: clients and credit limits, products, orders, collection
 
 **Phase 6 (client portal):** one account per client for its procurement department, created from the client's page by an emailed invitation (48 hours, used once) where the client chooses their own password; sign-in always needs an emailed code. The client sees only: their credit limit, used and available amount, overdue and upcoming dues, their cheques, their orders with delivery progress and documents (PO, delivery notes, sales invoices — one by one or all in a ZIP), and their statement (print, Excel). Never shown: quotations, guarantees, purchase prices or invoices, margins, notes, reasons, approvals, other clients. The portal has its own endpoints that build every answer field by field, a client account can't open any internal page, and every page or file the client opens is logged on the client's page for the admin. Changing the procurement contact replaces the account and ends the old one at once. **Balance confirmations** (internal): the stamped copy handed over by the client, with the date and balance it confirms, compared with our own balance on that date, and a reminder when the last one is older than 6 months.
 
-Next: admin dashboard and deployment.
+**Phase 7 (online):** uploaded files in Cloudflare R2 (private; the API serves them after its checks) with a script to copy existing ones up; an admin dashboard (sales and margin month by month excl. VAT, collections, receivables, top clients by sales and margin, credit risk, each rep's results); the API only answers requests that come through the web app (shared `INTERNAL_KEY`); free hosting on Render + Vercel + Neon + R2 — see **[DEPLOY.md](DEPLOY.md)**.
 
 ## Run it on Windows
 

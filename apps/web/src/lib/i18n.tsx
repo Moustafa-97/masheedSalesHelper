@@ -671,6 +671,19 @@ const ar = {
   "goToLogin": "روح لتسجيل الدخول",
   "inviteLinkExpired": "اللينك ده انتهى أو اتستخدم. اطلب دعوة جديدة.",
   "twoFactorRequired": "إجباري لحسابات العملاء",
+  "adminDashboard": "لوحة الإدارة",
+  "exclVatNote": "كل المبالغ بدون ضريبة، والطلبيات الملغية مش محسوبة",
+  "sales": "المبيعات",
+  "marginLabel": "هامش الربح",
+  "collected": "المحصّل",
+  "receivablesNow": "المديونية دلوقتي",
+  "marginCoverage": "الهامش محسوب على {pct}% من المبيعات بس (البنود اللي متسجل لها سعر شراء)",
+  "salesByMonth": "المبيعات كل شهر",
+  "month": "الشهر",
+  "ordersCount": "طلبيات",
+  "topBySales": "أكبر العملاء مبيعات",
+  "topByMargin": "أكبر العملاء ربحًا",
+  "teamResults": "نتايج الفريق",
 } as const;
 
 export type MessageKey = keyof typeof ar;
@@ -1343,6 +1356,19 @@ const en: Record<MessageKey, string> = {
   "goToLogin": "Go to sign-in",
   "inviteLinkExpired": "This link has expired or was used. Ask for a new invitation.",
   "twoFactorRequired": "Required for client accounts",
+  "adminDashboard": "Admin dashboard",
+  "exclVatNote": "All amounts excl. VAT; cancelled orders excluded",
+  "sales": "Sales",
+  "marginLabel": "Margin",
+  "collected": "Collected",
+  "receivablesNow": "Receivables now",
+  "marginCoverage": "Margin covers {pct}% of sales only (lines with a purchase price)",
+  "salesByMonth": "Sales by month",
+  "month": "Month",
+  "ordersCount": "Orders",
+  "topBySales": "Top clients by sales",
+  "topByMargin": "Top clients by margin",
+  "teamResults": "Team results",
 };
 
 const dictionaries: Record<Locale, Record<MessageKey, string>> = { ar, en };

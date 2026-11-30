@@ -6,7 +6,7 @@ import { MailService } from '../src/alerts/mail.service.js';
 import { AppModule } from '../src/app.module.js';
 import { hashPassword, passwordProblem } from '../src/auth/password.js';
 import { contentMatches } from '../src/orders/file-storage.js';
-import { checkProductionConfig, configureApp } from '../src/setup.js';
+import { checkProductionConfig, configureApp, internalKeyCheck } from '../src/setup.js';
 import { Role, User } from '../src/users/user.entity.js';
 
 describe('Security (e2e)', () => {
@@ -128,10 +128,30 @@ describe('Security (e2e)', () => {
 
   it('refuses to start in production with unsafe settings', () => {
     expect(() => checkProductionConfig({ NODE_ENV: 'production', COOKIE_SECURE: 'false', WEB_ORIGIN: 'http://x', JWT_SECRET: 'change-me' })).toThrow(
-      /COOKIE_SECURE[\s\S]*WEB_ORIGIN[\s\S]*JWT_SECRET/,
+      /COOKIE_SECURE[\s\S]*WEB_ORIGIN[\s\S]*JWT_SECRET[\s\S]*INTERNAL_KEY/,
     );
     expect(() =>
-      checkProductionConfig({ NODE_ENV: 'production', COOKIE_SECURE: 'true', WEB_ORIGIN: 'https://sales.example.com', JWT_SECRET: 'k3Jd9fL2mQ8vX1zR7tY4wB6nH0cP5sA2eG9uI3oK' }),
+      checkProductionConfig({
+        NODE_ENV: 'production',
+        COOKIE_SECURE: 'true',
+        WEB_ORIGIN: 'https://sales.example.com',
+        JWT_SECRET: 'k3Jd9fL2mQ8vX1zR7tY4wB6nH0cP5sA2eG9uI3oK',
+        INTERNAL_KEY: 'q8Vt2LmX0rP4nZ7cW1sY6bH3fJ9kD5gA',
+      }),
     ).not.toThrow();
+  });
+
+  it('answers only requests carrying the web app key, once one is set', () => {
+    const check = internalKeyCheck('q8Vt2LmX0rP4nZ7cW1sY6bH3fJ9kD5gA');
+    const run = (path: string, key?: string) => {
+      let status = 200;
+      const res = { status: (s: number) => ((status = s), { json: () => undefined }) };
+      check({ path, get: () => key } as never, res as never, () => undefined);
+      return status;
+    };
+    expect(run('/auth/me')).toBe(403);
+    expect(run('/auth/me', 'wrong-key-of-the-same-length-000')).toBe(403);
+    expect(run('/auth/me', 'q8Vt2LmX0rP4nZ7cW1sY6bH3fJ9kD5gA')).toBe(200);
+    expect(run('/health')).toBe(200);
   });
 });
