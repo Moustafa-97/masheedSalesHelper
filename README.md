@@ -65,7 +65,26 @@ npx neon@latest deploy
 
 The database holds only text and numbers. Uploaded files (POs, delivery notes, cheque images) will go to file storage, not into Postgres.
 
-## Email (Brevo)
+## Email (your own Gmail)
+
+1. Google account → turn on **2-Step Verification**.
+2. `myaccount.google.com/apppasswords` → create an app password (e.g. "Sales App") and copy the 16 characters.
+3. In `apps/api/.env`, then restart the API:
+   ```
+   MAIL_PROVIDER=smtp
+   SMTP_HOST=smtp.gmail.com
+   SMTP_PORT=587
+   SMTP_USER=you@gmail.com
+   SMTP_PASS=<the app password, no spaces>
+   MAIL_FROM=you@gmail.com
+   MAIL_FROM_NAME=Masheed Sales
+   ```
+4. Alerts go to each user's email in **My account**: put the address where you want to receive them.
+5. **Settings → Send a test email.**
+
+The app password only lives in `.env` (never in the database or the app). Revoke it from the same Google page if it ever leaks. Personal Outlook / Hotmail accounts can't be used: Microsoft no longer allows password sign-in for SMTP on them.
+
+## Email (Brevo, alternative)
 
 1. Create a free account at brevo.com.
 2. In Brevo's settings, **Senders**: add your email, then click the link Brevo sends you.
