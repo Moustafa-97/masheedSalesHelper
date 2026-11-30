@@ -61,7 +61,7 @@ describe('Email alerts (e2e)', () => {
     expect(s.mail).toMatchObject({ provider: 'log', configured: false });
     await as(rep).put('/alerts/settings', { alerts: s.alerts }).expect(403);
     await as(admin).put('/alerts/settings', { alerts: { ...s.alerts, digestTime: '25:00' } }).expect(400);
-    const saved = (await as(admin).put('/alerts/settings', { alerts: { ...s.alerts, digestTime: '07:45', creditSteps: [90, 50, 75] } }).expect(200)).body;
+    const saved = (await as(admin).put('/alerts/settings', { alerts: { ...s.alerts, digestTime: '07:45', creditSteps: [90, 50, 75], balanceConfirmation: false } }).expect(200)).body;
     expect(saved.alerts).toMatchObject({ digestTime: '07:45', creditSteps: [50, 75, 90] });
   });
 

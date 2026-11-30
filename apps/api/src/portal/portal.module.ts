@@ -347,7 +347,11 @@ export class PortalController {
     const used = new Set<string>();
     for (const d of docs) {
       if (!(await this.storage.exists(d.file.storageKey))) continue;
-      const safe = d.file.originalName.replace(/[\\/:*?"<>|\x00-\x1f]/g, '_').slice(0, 150) || 'document';
+      const safe =
+        [...d.file.originalName]
+          .map((ch) => (ch.charCodeAt(0) < 32 || '\\/:*?"<>|'.includes(ch) ? '_' : ch))
+          .join('')
+          .slice(0, 150) || 'document';
       let name = `${d.type}/${safe}`;
       for (let i = 2; used.has(name); i++) name = `${d.type}/${i}-${safe}`;
       used.add(name);
