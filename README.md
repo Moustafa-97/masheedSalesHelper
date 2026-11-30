@@ -68,10 +68,10 @@ The database holds only text and numbers. Uploaded files (POs, delivery notes, c
 ## Email (Brevo)
 
 1. Create a free account at brevo.com.
-2. **Senders, Domains & Dedicated IPs → Senders → Add a sender**: your email, then click the link Brevo sends you.
-3. **SMTP & API → API keys → Generate a new API key**.
+2. In Brevo's settings, **Senders**: add your email, then click the link Brevo sends you.
+3. **SMTP & API → API keys**: create a key.
 4. In `apps/api/.env`: `BREVO_API_KEY=...`, `MAIL_FROM=<the sender you confirmed>`, `MAIL_FROM_NAME=Masheed Sales`, then restart the API.
-5. **Settings → Send a test email.** If it lands in Spam, mark it "not spam" once.
+5. **Settings → Send a test email.** If it lands in Spam, mark it "not spam" once. If it never arrives, Masheed's mail server is refusing mail "from masheed.com" sent by another service: IT can add Brevo's records for masheed.com (Brevo → **Domains**), which fixes it for good.
 
 Outlook (Microsoft 365) can be used instead with `MAIL_PROVIDER=smtp` and the `SMTP_*` settings, but Microsoft turns SMTP sending off by default for every company from the end of December 2026, so it only works if Masheed's IT turns it back on.
 
