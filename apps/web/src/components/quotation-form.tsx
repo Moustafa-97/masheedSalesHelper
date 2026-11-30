@@ -7,9 +7,10 @@ import { api } from "@/lib/api";
 import { useAcceptedPrices, useClients, useProjects, useVariants } from "@/lib/hooks";
 import { useI18n } from "@/lib/i18n";
 import { formatMoney, today } from "@/lib/orders";
-import { defaultPdfName, defaultTerms } from "@/lib/quotation";
+import { defaultPdfName, defaultTerms, withPayment } from "@/lib/quotation";
 import type { Client, Quotation, Unit } from "@/lib/types";
 import { isolate } from "./credit-panel";
+import { MarketHint, TermsSelect, useTerms } from "./market-bits";
 import { ItemPicker, Stat } from "./order-bits";
 import { Button, Card, Input, Notice, Select, Textarea } from "./ui";
 
@@ -20,6 +21,8 @@ const num = (s: string) => (s.trim() === "" ? NaN : Number(s));
 
 interface Line {
   key: number;
+  /** Set for a line already saved: its changes are tracked line by line. */
+  id?: string;
   name: string;
   variantIds: string[];
   unit: Unit;
@@ -35,19 +38,23 @@ function LineEditor({
   update,
   remove,
   clientId,
+  creditDays,
 }: {
   line: Line;
   update: (patch: Partial<Line>) => void;
   remove: () => void;
   clientId: string;
+  creditDays: number;
 }) {
   const { t } = useI18n();
+  const terms = useTerms();
   const { data: variants = [] } = useVariants();
   const { data: accepted = [] } = useAcceptedPrices(clientId || undefined);
   const [linking, setLinking] = useState(line.variantIds.length === 0);
   const [pick, setPick] = useState("");
   const byId = new Map(variants.map((v) => [v.id, v]));
   const lastPrice = line.variantIds.map((id) => accepted.find((a) => a.variantId === id)).find(Boolean);
+  const otherTerms = lastPrice && lastPrice.creditDays !== creditDays;
 
   const link = () => {
     const v = byId.get(pick);
@@ -78,6 +85,8 @@ function LineEditor({
       {lastPrice && (
         <p className="text-xs text-ok">
           {t("acceptedPriceHint", { price: isolate(formatMoney(lastPrice.unitPrice)), number: isolate(lastPrice.number) })}
+          {` (${terms(lastPrice.creditDays)})`}
+          {otherTerms && <span className="text-warn"> · {t("differentTerms")}</span>}
           {String(lastPrice.unitPrice) !== line.unitPrice && (
             <button type="button" className="ms-2 underline" onClick={() => update({ unitPrice: String(lastPrice.unitPrice) })}>
               {t("useIt")}
@@ -85,6 +94,7 @@ function LineEditor({
           )}
         </p>
       )}
+      <MarketHint variantIds={line.variantIds} creditDays={creditDays} />
       <div className="flex flex-wrap items-center gap-1 text-xs">
         <span className="text-muted">{t("linkedItems")}:</span>
         {line.variantIds.map((id) => {
@@ -161,11 +171,17 @@ export function QuotationForm({ initial, presetClientId }: { initial?: Quotation
   const [reference, setReference] = useState(initial?.reference ?? "");
   const [terms, setTerms] = useState(initial?.terms ?? "");
   const [termsTouched, setTermsTouched] = useState(!!initial);
+  const [creditDays, setCreditDays] = useState(initial?.creditDays ?? 0);
+  /** Payment terms change the price, so they're chosen on their own and written into the terms. */
+  const chooseTerms = (days: number) => {
+    setCreditDays(days);
+    setTerms((old) => (termsTouched && old ? withPayment(old, days) : defaultTerms({ creditDays: days })));
+  };
   const [pdfName, setPdfName] = useState(initial?.pdfName ?? "");
   const [notes, setNotes] = useState(initial?.notes ?? "");
   const [allPrice, setAllPrice] = useState("");
   const [lines, setLines] = useState<Line[]>(
-    initial?.lines.map((l) => ({ key: ++seq, name: l.name, variantIds: l.variantIds, unit: l.unit, qty: String(l.qty), unitPrice: String(l.unitPrice) })) ?? [blank()],
+    initial?.lines.map((l) => ({ key: ++seq, id: l.id, name: l.name, variantIds: l.variantIds, unit: l.unit, qty: String(l.qty), unitPrice: String(l.unitPrice) })) ?? [blank()],
   );
 
   /** Choosing a client fills the contact and the payment term (credit or cash) unless already typed. */
@@ -176,7 +192,9 @@ export function QuotationForm({ initial, presetClientId }: { initial?: Quotation
     if (!attn) setAttn(c.purchasingName ?? "");
     if (!phone) setPhone(c.purchasingPhone ?? "");
     if (!email) setEmail(c.purchasingEmail ?? "");
-    if (!termsTouched) setTerms(defaultTerms({ credit: c.creditLimit > 0 }));
+    const days = c.creditLimit > 0 ? c.paymentTermsDays : 0;
+    setCreditDays(days);
+    setTerms((old) => (termsTouched && old ? withPayment(old, days) : defaultTerms({ creditDays: days })));
   };
 
   const subtotal = round2(lines.reduce((s, l) => s + (num(l.qty) || 0) * (num(l.unitPrice) || 0), 0));
@@ -188,14 +206,15 @@ export function QuotationForm({ initial, presetClientId }: { initial?: Quotation
         ...(initial ? {} : { clientId }),
         projectId: projectId || null,
         date,
+        creditDays,
         attn: attn || null,
         phone: phone || null,
         email: email || null,
         reference: reference || null,
-        terms: terms || defaultTerms({ credit: true }),
+        terms: terms || defaultTerms({ creditDays }),
         pdfName: pdfName || null,
         notes: notes || null,
-        lines: lines.map((l) => ({ name: l.name, variantIds: l.variantIds, unit: l.unit, qty: num(l.qty), unitPrice: num(l.unitPrice) })),
+        lines: lines.map((l) => ({ id: l.id, name: l.name, variantIds: l.variantIds, unit: l.unit, qty: num(l.qty), unitPrice: num(l.unitPrice) })),
       };
       return initial
         ? api<Quotation>(`/quotations/${initial.id}`, { method: "PATCH", body })
@@ -204,6 +223,7 @@ export function QuotationForm({ initial, presetClientId }: { initial?: Quotation
     onSuccess: (q) => {
       qc.invalidateQueries({ queryKey: ["quotations"] });
       qc.invalidateQueries({ queryKey: ["accepted-prices"] });
+      for (const key of ["market-prices", "market-analysis", "lost-deals"]) qc.invalidateQueries({ queryKey: [key] });
       router.push(`/quotations/${q.id}`);
     },
   });
@@ -216,6 +236,9 @@ export function QuotationForm({ initial, presetClientId }: { initial?: Quotation
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-4">
+      {initial && (initial.status === "ACCEPTED" || initial.status === "LOST") && (
+        <Notice tone="warn">{t("editingClosed", { status: t(`qStatus.${initial.status}`) })}</Notice>
+      )}
       <Card className="grid gap-3 md:grid-cols-2">
         {initial ? (
           <Stat label={t("client")}>{initial.client.name}</Stat>
@@ -251,6 +274,7 @@ export function QuotationForm({ initial, presetClientId }: { initial?: Quotation
           </div>
         )}
         <Input label={t("date")} type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
+        <TermsSelect label={t("paymentTerms")} value={creditDays} onChange={chooseTerms} />
         <Input label={t("clientRef")} hint={t("optional")} value={reference} onChange={(e) => setReference(e.target.value)} dir="ltr" />
         <Input label={t("attn")} value={attn} onChange={(e) => setAttn(e.target.value)} />
         <div className="grid grid-cols-2 gap-2">
@@ -267,6 +291,7 @@ export function QuotationForm({ initial, presetClientId }: { initial?: Quotation
               key={l.key}
               line={l}
               clientId={clientId}
+              creditDays={creditDays}
               update={(patch) => update(l.key, patch)}
               remove={() => setLines((ls) => (ls.length > 1 ? ls.filter((x) => x.key !== l.key) : ls))}
             />
@@ -295,7 +320,7 @@ export function QuotationForm({ initial, presetClientId }: { initial?: Quotation
           onChange={(e) => (setTerms(e.target.value), setTermsTouched(true))}
           rows={6}
           dir="ltr"
-          placeholder={defaultTerms({ credit: true })}
+          placeholder={defaultTerms({ creditDays })}
         />
         <Input label={t("pdfName")} value={pdfName} onChange={(e) => setPdfName(e.target.value)} placeholder={defaultPdfName(date)} dir="ltr" />
         <Textarea label={`${t("notes")} (${t("internalOnly")})`} value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} />
