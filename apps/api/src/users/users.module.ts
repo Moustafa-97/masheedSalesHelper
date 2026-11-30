@@ -68,8 +68,7 @@ export class UsersService {
 
   async create(dto: CreateUserDto) {
     if (!dto.email && !dto.phone) throw new BadRequestException('Email or phone is required');
-    if (dto.role === Role.CLIENT && !dto.clientId)
-      throw new BadRequestException('clientId is required for client users');
+    if (dto.role === Role.CLIENT) throw new BadRequestException("Client accounts are created from the client's page (portal invitation)");
     const problem = passwordProblem(dto.password, dto);
     if (problem) throw new BadRequestException(problem);
     try {
@@ -81,7 +80,7 @@ export class UsersService {
           passwordHash: await hashPassword(dto.password),
           role: dto.role,
           jobTitle: dto.jobTitle ?? null,
-          clientId: dto.role === Role.CLIENT ? dto.clientId : null,
+          clientId: null,
           locale: dto.locale ?? 'ar',
         }),
       );

@@ -99,7 +99,7 @@ const shortAgent = (ua: string | null) => {
 const when = (d: string | null) => (d ? new Date(d).toLocaleString("en-GB", { dateStyle: "short", timeStyle: "short" }) : "—");
 
 /** Two-step sign-in, trusted browsers, recent sign-ins, and signing out everywhere. */
-function SecurityCard() {
+function SecurityCard({ client }: { client: boolean }) {
   const { t } = useI18n();
   const qc = useQueryClient();
   const { data: sec } = useSecurity();
@@ -139,14 +139,15 @@ function SecurityCard() {
           <Badge tone={sec.twoFactor ? "ok" : "warn"}>{sec.twoFactor ? t("on") : t("off")}</Badge>
         </div>
         <p className="text-xs text-muted">{t("twoFactorHint")}</p>
+        {client && <p className="text-xs font-semibold text-brand-700">{t("twoFactorRequired")}</p>}
         {!sec.mailConfigured && !sec.twoFactor && <Notice tone="warn">{t("twoFactorNeedsMail")}</Notice>}
         {error && <Notice>{error}</Notice>}
-        <div className="flex flex-wrap items-end gap-2">
+        {!client && <div className="flex flex-wrap items-end gap-2">
           <Input label={t("currentPassword")} type="password" value={password} onChange={(e) => setPassword(e.target.value)} dir="ltr" required autoComplete="current-password" className="w-56" />
           <Button type="submit" variant={sec.twoFactor ? "secondary" : "primary"} disabled={!sec.twoFactor && !sec.mailConfigured}>
             {sec.twoFactor ? t("turnOff") : t("turnOn")}
           </Button>
-        </div>
+        </div>}
       </form>
 
       <div className="flex flex-col gap-2">
@@ -197,7 +198,7 @@ export default function ProfilePage() {
       <div className="grid gap-4 lg:grid-cols-2">
         <Card><ProfileForm me={me} /></Card>
         <Card><PasswordForm /></Card>
-        <Card className="lg:col-span-2"><SecurityCard /></Card>
+        <Card className="lg:col-span-2"><SecurityCard client={me.role === "CLIENT"} /></Card>
       </div>
     </>
   );

@@ -604,7 +604,7 @@ export interface SecurityInfo {
   logins: LoginEventView[];
 }
 
-export type AlertSection = "credit" | "cheques" | "bounced" | "guarantees" | "lc" | "overdue" | "staleOrders" | "quotes";
+export type AlertSection = "credit" | "cheques" | "bounced" | "guarantees" | "lc" | "overdue" | "staleOrders" | "quotes" | "confirmations";
 
 export interface AlertItem {
   section: AlertSection;
@@ -638,6 +638,8 @@ export interface AlertSettings {
   staleOrderDays: number;
   quoteFollowUp: boolean;
   quoteFollowUpDays: number;
+  balanceConfirmation: boolean;
+  balanceConfirmationMonths: number;
 }
 
 export interface AlertSettingsView {
@@ -656,4 +658,77 @@ export interface EmailLogEntry {
   items: number;
   error: string | null;
   createdAt: string;
+}
+
+export interface PortalSummary {
+  client: { name: string; code: string | null; paymentTermsDays: number };
+  creditLimit: number;
+  used: number;
+  available: number;
+  usagePct: number | null;
+  overdue: number;
+  dues: { reference: string | null; opening: boolean; date: string; dueDate: string; outstanding: number; daysOverdue: number }[];
+  cheques: { id: string; amount: number; date: string; dueDate: string | null; reference: string | null; bank: string | null; status: "PENDING" | "RECEIVED" | "BOUNCED" | "RETURNED"; collectedDate: string | null }[];
+}
+
+export interface PortalOrderRow {
+  id: string;
+  number: string;
+  orderDate: string;
+  status: OrderStatus;
+  project: string | null;
+  total: number;
+  dueDate: string;
+  deliveredPct: number;
+}
+
+export interface PortalOrder {
+  id: string;
+  number: string;
+  orderDate: string;
+  status: OrderStatus;
+  project: string | null;
+  dueDate: string;
+  vatRate: number;
+  totals: Totals;
+  lines: { id: string; description: string; unit: Unit; color: string | null; qty: number; unitPrice: number; total: number; delivered: number }[];
+  deliveries: { id: string; date: string; reference: string | null; lines: { description: string; qty: number }[] }[];
+  documents: { id: string; type: "PO" | "DELIVERY_NOTE" | "SALES_INVOICE"; reference: string | null; name: string; mimeType: string; size: number; createdAt: string }[];
+  invoices: { number: string; date: string; amount: number }[];
+}
+
+export interface PortalStatement {
+  client: { name: string; code: string | null };
+  from: string | null;
+  to: string | null;
+  opening: number;
+  entries: { date: string; type: "ORDER" | "PAYMENT"; reference: string; description: string; debit: number; credit: number; balance: number }[];
+  totalDebit: number;
+  totalCredit: number;
+  closing: number;
+  pending: { method: string; amount: number | null; date: string | null; dueDate: string | null; reference: string | null; bank: string | null }[];
+}
+
+export interface PortalAccountStatus {
+  account: { id: string; name: string; email: string | null; phone: string | null; createdAt: string } | null;
+  invite: { createdAt: string; expiresAt: string; usedAt: string | null } | null;
+  lastSignIn: string | null;
+  views: { action: string; ref: string | null; at: string }[];
+  sent?: boolean;
+  link?: string;
+}
+
+export interface BalanceConfirmationRow {
+  id: string;
+  asOfDate: string;
+  balance: number;
+  receivedDate: string;
+  notes: string | null;
+  file: { id: string; name: string; mimeType: string };
+  createdBy: string;
+  createdAt: string;
+  removedAt: string | null;
+  removedReason: string | null;
+  ourBalance: number | null;
+  difference: number | null;
 }

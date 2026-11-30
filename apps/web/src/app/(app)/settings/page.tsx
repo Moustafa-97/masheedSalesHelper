@@ -84,6 +84,9 @@ function AlertsForm({ initial, admin }: { initial: AlertSettings; admin: boolean
       <Toggle label={t("alert.awaitingReplacement")} checked={s.awaitingReplacement} onChange={set("awaitingReplacement")} disabled={ro} />
       <Toggle label={t("alert.lc")} checked={s.lcAttention} onChange={set("lcAttention")} disabled={ro} />
       <Toggle label={t("alert.overdue")} checked={s.overdue} onChange={set("overdue")} disabled={ro} />
+      <Toggle label={t("alert.confirmations")} checked={s.balanceConfirmation} onChange={set("balanceConfirmation")} disabled={ro}>
+        <Num label={t("monthsOld")} value={s.balanceConfirmationMonths} onChange={set("balanceConfirmationMonths")} disabled={ro} max={24} />
+      </Toggle>
       <Toggle label={t("alert.staleOrders")} checked={s.staleOrders} onChange={set("staleOrders")} disabled={ro}>
         <Num label={t("afterDays")} value={s.staleOrderDays} onChange={set("staleOrderDays")} disabled={ro} max={60} />
       </Toggle>
@@ -108,6 +111,7 @@ function itemText(i: AlertItem, t: (k: MessageKey, v?: Record<string, string | n
     case "overdue": return t("ai.overdue", { days: i.days ?? 0, amount });
     case "staleOrders": return t("ai.stale", { label: isolate(i.ref?.label ?? ""), days: i.days ?? 0 });
     case "quotes": return t("ai.quote", { label: isolate(i.ref?.label ?? ""), days: i.days ?? 0 });
+    case "confirmations": return i.kind === "OLD" ? t("ai.confirmationOld", { date, amount }) : t("ai.confirmationNone", { amount });
   }
 }
 
@@ -124,7 +128,7 @@ function Today() {
     }
   };
   if (isLoading) return <Muted>{t("loading")}</Muted>;
-  const groups = (["bounced", "credit", "overdue", "cheques", "lc", "guarantees", "staleOrders", "quotes"] as AlertSection[])
+  const groups = (["bounced", "credit", "overdue", "cheques", "lc", "guarantees", "confirmations", "staleOrders", "quotes"] as AlertSection[])
     .map((section) => ({ section, items: items.filter((i) => i.section === section) }))
     .filter((g) => g.items.length);
   return (

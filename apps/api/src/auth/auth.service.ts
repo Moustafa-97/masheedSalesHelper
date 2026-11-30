@@ -90,7 +90,8 @@ export class AuthService {
     await this.dataSource.getRepository(LoginThrottle).delete({ key: idKey });
 
     const full = await this.users.findOneByOrFail({ id: user.id });
-    if (full.twoFactor && !(await this.trusted(full.id, client.deviceToken))) {
+    // Client (portal) accounts always need the emailed code.
+    if ((full.twoFactor || full.role === Role.CLIENT) && !(await this.trusted(full.id, client.deviceToken))) {
       return { needsCode: true as const, ...(await this.sendCode(full, client)) };
     }
     await this.record(full.id, key, client, LoginOutcome.OK);
@@ -266,6 +267,7 @@ export class AuthService {
 
   async setTwoFactor(user: User, enabled: boolean, password: string) {
     await this.checkPassword(user, password);
+    if (!enabled && user.role === Role.CLIENT) throw new BadRequestException('Two-step sign-in is required for client accounts');
     if (enabled) {
       if (!user.email) throw new BadRequestException('Add your email in your profile first');
       if (!this.mail.configured && process.env.NODE_ENV === 'production') {
