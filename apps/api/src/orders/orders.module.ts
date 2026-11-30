@@ -211,5 +211,6 @@ export class OrdersController {
     OrdersExportService,
     { provide: FileStorage, useClass: LocalFileStorage },
   ],
+  exports: [AccountService, OrdersService],
 })
 export class OrdersModule {}

@@ -22,7 +22,8 @@
     "migration:generate": "nest build && typeorm migration:generate -d dist/database/data-source.js",
     "migration:run": "nest build && typeorm migration:run -d dist/database/data-source.js",
     "seed": "nest build && node dist/seed.js",
-    "seed:demo": "nest build && node dist/seed.js --demo"
+    "seed:demo": "nest build && node dist/seed.js --demo",
+    "security": "nest build && node dist/security-cli.js"
   },
   "dependencies": {
     "@nestjs/common": "^12.0.1",
@@ -37,6 +38,8 @@
     "cookie-parser": "^1.4.7",
     "dotenv": "^18.0.10",
     "exceljs": "^4.4.0",
+    "helmet": "^8.3.0",
+    "nodemailer": "^10.6.2",
     "pg": "^8.23.1",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1",
@@ -49,6 +52,7 @@
     "@types/cookie-parser": "^1.4.10",
     "@types/express": "^5.0.0",
     "@types/node": "^24.0.0",
+    "@types/nodemailer": "^8.0.2",
     "@types/pg": "^8.23.1",
     "@types/supertest": "^7.0.0",
     "@vitest/coverage-v8": "^4.1.2",
@@ -60,5 +64,8 @@
     "typescript": "^6.0.2",
     "vite": "^8.0.0",
     "vitest": "^4.1.2"
+  },
+  "overrides": {
+    "uuid": "^11.1.1"
   }
 }

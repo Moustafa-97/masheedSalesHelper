@@ -26,7 +26,7 @@ import {
   MinLength,
 } from 'class-validator';
 import { QueryFailedError, Repository } from 'typeorm';
-import { hashPassword, normalizePhone } from '../auth/password.js';
+import { hashPassword, normalizePhone, passwordProblem } from '../auth/password.js';
 import { Roles } from '../common/auth.decorators.js';
 import { Role, User } from './user.entity.js';
 
@@ -34,7 +34,7 @@ export class CreateUserDto {
   @IsString() @MaxLength(120) name: string;
   @IsOptional() @IsEmail() email?: string;
   @IsOptional() @IsString() @MaxLength(32) phone?: string;
-  @IsString() @MinLength(8) @MaxLength(200) password: string;
+  @IsString() @MinLength(10) @MaxLength(200) password: string;
   @IsEnum(Role) role: Role;
   @IsOptional() @IsString() @MaxLength(120) jobTitle?: string;
   /** Required for CLIENT users. */
@@ -52,7 +52,7 @@ export class UpdateUserDto {
 }
 
 export class ResetPasswordDto {
-  @IsString() @MinLength(8) @MaxLength(200) password: string;
+  @IsString() @MinLength(10) @MaxLength(200) password: string;
 }
 
 export const isUniqueViolation = (e: unknown) =>
@@ -70,6 +70,8 @@ export class UsersService {
     if (!dto.email && !dto.phone) throw new BadRequestException('Email or phone is required');
     if (dto.role === Role.CLIENT && !dto.clientId)
       throw new BadRequestException('clientId is required for client users');
+    const problem = passwordProblem(dto.password, dto);
+    if (problem) throw new BadRequestException(problem);
     try {
       const user = await this.users.save(
         this.users.create({
@@ -104,9 +106,14 @@ export class UsersService {
     return this.users.findOneByOrFail({ id });
   }
 
+  /** A reset password also ends the user's sessions everywhere. */
   async resetPassword(id: string, password: string) {
-    const result = await this.users.update({ id }, { passwordHash: await hashPassword(password) });
-    if (!result.affected) throw new NotFoundException();
+    const user = await this.users.findOneBy({ id });
+    if (!user) throw new NotFoundException();
+    const problem = passwordProblem(password, user);
+    if (problem) throw new BadRequestException(problem);
+    await this.users.update({ id }, { passwordHash: await hashPassword(password) });
+    await this.users.increment({ id }, 'tokenVersion', 1);
   }
 }
 
