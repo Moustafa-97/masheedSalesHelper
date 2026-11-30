@@ -29,8 +29,10 @@ export function proxy(request: NextRequest) {
   const signedIn = request.cookies.has("access_token");
   const { pathname } = request.nextUrl;
   const isLogin = pathname === "/login";
+  // The invitation link works without an account yet.
+  const isInvite = pathname.startsWith("/invite/");
 
-  if (!signedIn && !isLogin) {
+  if (!signedIn && !isLogin && !isInvite) {
     const url = new URL("/login", request.url);
     if (pathname !== "/") url.searchParams.set("next", pathname);
     return NextResponse.redirect(url);

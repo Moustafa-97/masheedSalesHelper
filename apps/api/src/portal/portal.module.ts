@@ -178,7 +178,8 @@ export class PortalAccounts {
       ),
       text: `${client.name}\n${link}\n(${INVITE_HOURS}h)`,
     });
-    return { sent, ...(await this.status(clientId)), ...(this.mail.configured ? {} : { link }) };
+    // Without a real email provider the link is given back, to send to the client by hand.
+    return { sent: sent && this.mail.configured, ...(await this.status(clientId)), ...(this.mail.configured ? {} : { link }) };
   }
 
   /** Ends the client's access: account off, sessions ended, links dead. */

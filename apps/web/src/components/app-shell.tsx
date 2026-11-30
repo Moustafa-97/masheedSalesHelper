@@ -2,8 +2,8 @@
 
 import clsx from "clsx";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import type { ComponentType, ReactNode, SVGProps } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, type ComponentType, type ReactNode, type SVGProps } from "react";
 import { api } from "@/lib/api";
 import { useMe } from "@/lib/hooks";
 import { useI18n, type MessageKey } from "@/lib/i18n";
@@ -26,6 +26,10 @@ const NAV: NavItem[] = [
   { href: "/quotations", label: "quotations", icon: QuoteIcon, roles: ["ADMIN", "REP"] },
   { href: "/clients", label: "clients", icon: UsersIcon, roles: ["ADMIN", "REP"] },
   { href: "/market", label: "market", icon: MarketIcon, roles: ["ADMIN", "REP"] },
+  // The client portal: the client's procurement account sees only these.
+  { href: "/portal", label: "portalHome", icon: HomeIcon, roles: ["CLIENT"] },
+  { href: "/portal/orders", label: "orders", icon: OrdersIcon, roles: ["CLIENT"] },
+  { href: "/portal/statement", label: "statement", icon: QuoteIcon, roles: ["CLIENT"] },
   { href: "/products", label: "products", icon: BoxIcon, roles: ["ADMIN", "REP"], desktopOnly: true },
   { href: "/users", label: "users", icon: ShieldIcon, roles: ["ADMIN"], desktopOnly: true },
   { href: "/settings", label: "settings", icon: BellIcon, roles: ["ADMIN", "REP"], desktopOnly: true },
@@ -34,7 +38,11 @@ const NAV: NavItem[] = [
 ];
 
 const isActive = (pathname: string, href: string) =>
-  href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
+  href === "/" || href === "/portal" ? pathname === href : pathname === href || pathname.startsWith(`${href}/`);
+
+/** A client account belongs in the portal (and its profile); staff never in the portal. */
+const allowedHere = (role: Role, pathname: string) =>
+  role === "CLIENT" ? pathname === "/portal" || pathname.startsWith("/portal/") || pathname === "/profile" : !pathname.startsWith("/portal");
 
 export function AppShell({ children }: { children: ReactNode }) {
   const { t, locale, setLocale } = useI18n();
@@ -42,6 +50,11 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { data: me, isLoading } = useMe();
   const items = NAV.filter((i) => me && i.roles.includes(me.role));
   const mobileItems = items.filter((i) => !i.desktopOnly);
+  const router = useRouter();
+  const misplaced = !!me && !allowedHere(me.role, pathname);
+  useEffect(() => {
+    if (me && misplaced) router.replace(me.role === "CLIENT" ? "/portal" : "/");
+  }, [me, misplaced, router]);
 
   const logout = async () => {
     await api("/auth/logout", { method: "POST" });
@@ -100,7 +113,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         </header>
         <main className="mx-auto w-full max-w-6xl flex-1 p-4 pb-24 md:p-6">
-          {isLoading ? <Muted>{t("loading")}</Muted> : children}
+          {isLoading || misplaced ? <Muted>{t("loading")}</Muted> : children}
         </main>
         <nav
           className="fixed inset-x-0 bottom-0 z-10 grid border-t border-line bg-white md:hidden print:hidden"

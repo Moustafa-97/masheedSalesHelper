@@ -31,6 +31,12 @@ import type {
   EmailLogEntry,
   LoginEventView,
   SecurityInfo,
+  BalanceConfirmationRow,
+  PortalAccountStatus,
+  PortalOrder,
+  PortalOrderRow,
+  PortalStatement,
+  PortalSummary,
 } from "./types";
 
 export const useMe = () => useQuery({ queryKey: ["me"], queryFn: () => api<User>("/auth/me") });
@@ -155,3 +161,13 @@ export const useLoginEvents = (enabled: boolean) =>
 export const useAlertSettings = () => useQuery({ queryKey: ["alerts", "settings"], queryFn: () => api<AlertSettingsView>("/alerts/settings") });
 export const useAlertsToday = () => useQuery({ queryKey: ["alerts", "today"], queryFn: () => api<AlertItem[]>("/alerts/today") });
 export const useEmailLog = () => useQuery({ queryKey: ["alerts", "log"], queryFn: () => api<EmailLogEntry[]>("/alerts/log") });
+
+export const usePortalSummary = () => useQuery({ queryKey: ["portal", "summary"], queryFn: () => api<PortalSummary>("/portal/summary") });
+export const usePortalOrders = () => useQuery({ queryKey: ["portal", "orders"], queryFn: () => api<PortalOrderRow[]>("/portal/orders") });
+export const usePortalOrder = (id: string) => useQuery({ queryKey: ["portal", "orders", id], queryFn: () => api<PortalOrder>(`/portal/orders/${id}`) });
+export const usePortalStatement = (filters: { from?: string; to?: string }) =>
+  useQuery({ queryKey: ["portal", "statement", filters], queryFn: () => api<PortalStatement>(`/portal/statement${query(filters)}`) });
+export const usePortalAccount = (clientId: string, enabled: boolean) =>
+  useQuery({ queryKey: ["portal-account", clientId], queryFn: () => api<PortalAccountStatus>(`/clients/${clientId}/portal-account`), enabled });
+export const useBalanceConfirmations = (clientId: string) =>
+  useQuery({ queryKey: ["balance-confirmations", clientId], queryFn: () => api<BalanceConfirmationRow[]>(`/clients/${clientId}/balance-confirmations`) });
