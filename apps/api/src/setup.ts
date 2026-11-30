@@ -3,6 +3,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import cookieParser from 'cookie-parser';
 import type { NextFunction, Request, Response } from 'express';
 import helmet from 'helmet';
+import { timingSafeEqual } from 'node:crypto';
 
 const UNSAFE = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
@@ -55,6 +56,23 @@ export function rateLimit() {
   };
 }
 
+/**
+ * Once online, the API only answers requests that came through the web app, which adds a shared
+ * key (INTERNAL_KEY, set on both). Calling the server's address directly gets 403, so nobody can
+ * skip the web app or fake their address to dodge the limits. /health stays open for the host.
+ */
+export function internalKeyCheck(key: string) {
+  const expected = Buffer.from(key);
+  return (req: Request, res: Response, next: NextFunction) => {
+    if (req.path === '/health') return next();
+    const given = Buffer.from(req.get('x-internal-key') ?? '');
+    if (given.length !== expected.length || !timingSafeEqual(given, expected)) {
+      return res.status(403).json({ statusCode: 403, message: 'Forbidden' });
+    }
+    next();
+  };
+}
+
 /** Shared by main.ts and the e2e tests so both run the same pipeline. */
 export function configureApp(app: INestApplication) {
   const express = app as NestExpressApplication;
@@ -69,6 +87,7 @@ export function configureApp(app: INestApplication) {
       hsts: process.env.COOKIE_SECURE === 'true' ? { maxAge: 31_536_000, includeSubDomains: true } : false,
     }),
   );
+  if (process.env.INTERNAL_KEY) app.use(internalKeyCheck(process.env.INTERNAL_KEY));
   app.use(cookieParser());
   const origins = (process.env.WEB_ORIGIN ?? 'http://localhost:3000').split(',');
   if (process.env.NODE_ENV !== 'test') app.use(rateLimit());
@@ -89,5 +108,6 @@ export function checkProductionConfig(env = process.env) {
   if (!env.JWT_SECRET || Buffer.byteLength(env.JWT_SECRET) < 32 || /change|secret|example/i.test(env.JWT_SECRET)) {
     problems.push('JWT_SECRET must be a long random value (openssl rand -base64 48)');
   }
+  if (!env.INTERNAL_KEY || Buffer.byteLength(env.INTERNAL_KEY) < 32) problems.push('INTERNAL_KEY must be a long random value, the same on the API and the web app');
   if (problems.length) throw new Error(`Unsafe production settings:\n- ${problems.join('\n- ')}`);
 }

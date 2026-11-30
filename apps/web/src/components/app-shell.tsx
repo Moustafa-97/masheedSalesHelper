@@ -31,6 +31,7 @@ const NAV: NavItem[] = [
   { href: "/portal/orders", label: "orders", icon: OrdersIcon, roles: ["CLIENT"] },
   { href: "/portal/statement", label: "statement", icon: QuoteIcon, roles: ["CLIENT"] },
   { href: "/products", label: "products", icon: BoxIcon, roles: ["ADMIN", "REP"], desktopOnly: true },
+  { href: "/admin", label: "adminDashboard", icon: MarketIcon, roles: ["ADMIN"], desktopOnly: true },
   { href: "/users", label: "users", icon: ShieldIcon, roles: ["ADMIN"], desktopOnly: true },
   { href: "/settings", label: "settings", icon: BellIcon, roles: ["ADMIN", "REP"], desktopOnly: true },
   // On the phone, the profile is the icon at the top so the market fits in the bottom bar.

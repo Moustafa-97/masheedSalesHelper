@@ -33,7 +33,7 @@ export default function PortalOrderPage() {
                 <bdi>{formatQty(l.qty)} {t(`unit.${l.unit}`)} × {formatMoney(l.unitPrice)} = <b>{formatMoney(l.total)}</b></bdi>
               </div>
               <div className="flex items-center gap-2 text-xs text-muted">
-                <div className="h-2 flex-1 rounded-full bg-canvas"><div className="h-2 rounded-full bg-brand-600" style={{ width: `${Math.min(100, (l.delivered / l.qty) * 100)}%` }} /></div>
+                <div className="h-2 flex-1 rounded-full bg-canvas"><div className="h-2 rounded-full bg-brand-700" style={{ width: `${Math.min(100, (l.delivered / l.qty) * 100)}%` }} /></div>
                 <bdi>{t("deliveredOf", { got: formatQty(l.delivered), of: formatQty(l.qty) })}</bdi>
               </div>
             </li>
