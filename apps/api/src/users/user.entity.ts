@@ -59,6 +59,14 @@ export class User {
   @Column({ default: true })
   isActive: boolean;
 
+  /** Part of every session token: raising it signs the user out everywhere (password change, "sign out all"). */
+  @Column({ type: 'int', default: 0, select: false })
+  tokenVersion: number;
+
+  /** Sign-in needs a code sent by email, except on a device the user chose to trust. */
+  @Column({ default: false })
+  twoFactor: boolean;
+
   @CreateDateColumn({ type: 'timestamptz' })
   createdAt: Date;
 

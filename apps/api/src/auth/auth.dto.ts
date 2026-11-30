@@ -1,4 +1,4 @@
-import { IsEmail, IsIn, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
+import { IsBoolean, IsEmail, IsIn, IsOptional, IsString, IsUUID, Matches, MaxLength, MinLength } from 'class-validator';
 
 export class LoginDto {
   /** Email or phone number. */
@@ -22,6 +22,17 @@ export class UpdateProfileDto {
 }
 
 export class ChangePasswordDto {
-  @IsString() currentPassword: string;
-  @IsString() @MinLength(8) @MaxLength(200) newPassword: string;
+  @IsString() @MaxLength(200) currentPassword: string;
+  @IsString() @MinLength(10) @MaxLength(200) newPassword: string;
+}
+
+export class VerifyCodeDto {
+  @IsUUID() challengeId: string;
+  @IsString() @Matches(/^\s*\d{6}\s*$/) code: string;
+  @IsOptional() @IsBoolean() trustDevice?: boolean;
+}
+
+export class TwoFactorDto {
+  @IsBoolean() enabled: boolean;
+  @IsString() @MaxLength(200) password: string;
 }

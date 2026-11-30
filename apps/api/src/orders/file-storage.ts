@@ -67,3 +67,38 @@ export const ALLOWED_MIME_TYPES = new Set([
 ]);
 
 export const MAX_UPLOAD_BYTES = 20 * 1024 * 1024;
+
+const startsWith = (b: Buffer, bytes: number[], at = 0) => bytes.every((v, i) => b[at + i] === v);
+const ZIP = [0x50, 0x4b, 0x03, 0x04];
+const OLE = [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1];
+
+/**
+ * The file's first bytes must match the type it claims, so a script or web page renamed to
+ * "invoice.pdf" is refused (the browser's declared type alone can't be trusted).
+ */
+export function contentMatches(buffer: Buffer, mime: string) {
+  switch (mime) {
+    case 'application/pdf':
+      return startsWith(buffer, [0x25, 0x50, 0x44, 0x46]);
+    case 'image/jpeg':
+      return startsWith(buffer, [0xff, 0xd8, 0xff]);
+    case 'image/png':
+      return startsWith(buffer, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    case 'image/webp':
+      return startsWith(buffer, [0x52, 0x49, 0x46, 0x46]) && startsWith(buffer, [0x57, 0x45, 0x42, 0x50], 8);
+    case 'image/heic':
+    case 'image/heif':
+      return startsWith(buffer, [0x66, 0x74, 0x79, 0x70], 4);
+    case 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet':
+    case 'application/vnd.openxmlformats-officedocument.wordprocessingml.document':
+      return startsWith(buffer, ZIP);
+    case 'application/vnd.ms-excel':
+    case 'application/msword':
+      return startsWith(buffer, OLE);
+    default:
+      return false;
+  }
+}
+
+/** Shown in the browser (PDF, pictures); everything else downloads. */
+export const INLINE_TYPES = new Set(['application/pdf', 'image/jpeg', 'image/png', 'image/webp']);

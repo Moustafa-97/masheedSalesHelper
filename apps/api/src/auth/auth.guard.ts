@@ -43,16 +43,22 @@ export class AuthGuard implements CanActivate {
       return new UnauthorizedException();
     };
 
-    let payload: { sub: string };
+    let payload: { sub: string; v?: number };
     try {
-      payload = await this.jwt.verifyAsync(token);
+      payload = await this.jwt.verifyAsync(token, { algorithms: ['HS256'] });
     } catch {
       throw reject();
     }
 
-    const user = await this.users.findOneBy({ id: payload.sub, isActive: true });
-    if (!user) throw reject();
-    request.user = user;
+    const user = await this.users
+      .createQueryBuilder('u')
+      .addSelect('u.tokenVersion')
+      .where('u.id = :id AND u.isActive = true', { id: payload.sub })
+      .getOne();
+    // A token from before "sign out everywhere" or a password change no longer works.
+    if (!user || (payload.v ?? 0) !== user.tokenVersion) throw reject();
+    const { tokenVersion: _v, ...safe } = user;
+    request.user = safe as User;
 
     const roles = this.reflector.getAllAndOverride<Role[] | undefined>(ROLES, targets);
     if (roles?.length && !roles.includes(user.role)) throw new ForbiddenException();

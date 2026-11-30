@@ -53,7 +53,7 @@ function NewUserForm() {
       ) : (
         <Input label={t("jobTitle")} value={f.jobTitle} onChange={set("jobTitle")} />
       )}
-      <Input label={t("password")} hint={t("passwordMin")} value={f.password} onChange={set("password")} type="password" minLength={8} dir="ltr" required autoComplete="new-password" />
+      <Input label={t("password")} hint={t("passwordMin")} value={f.password} onChange={set("password")} type="password" minLength={10} dir="ltr" required autoComplete="new-password" />
       <Button type="submit" disabled={save.isPending}>{t("add")}</Button>
     </form>
   );
@@ -96,7 +96,7 @@ function UserRow({ u, self }: { u: User; self: boolean }) {
           onSubmit={(e) => (e.preventDefault(), reset.mutate())}
           className="flex flex-wrap items-end gap-2"
         >
-          <Input label={t("newPassword")} hint={t("passwordMin")} value={password} onChange={(e) => setPassword(e.target.value)} type="password" minLength={8} dir="ltr" required autoComplete="new-password" />
+          <Input label={t("newPassword")} hint={t("passwordMin")} value={password} onChange={(e) => setPassword(e.target.value)} type="password" minLength={10} dir="ltr" required autoComplete="new-password" />
           <Button type="submit" disabled={reset.isPending}>{t("save")}</Button>
           {reset.error && <Notice>{reset.error.message}</Notice>}
         </form>

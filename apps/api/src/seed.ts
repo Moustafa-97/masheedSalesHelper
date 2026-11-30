@@ -5,7 +5,7 @@
  */
 import 'dotenv/config';
 import { DataSource } from 'typeorm';
-import { hashPassword, normalizePhone } from './auth/password.js';
+import { hashPassword, normalizePhone, passwordProblem } from './auth/password.js';
 import { Client, ClientStatus } from './clients/client.entity.js';
 import { databaseOptions, migrationUrl } from './database/options.js';
 import { Role, User } from './users/user.entity.js';
@@ -20,8 +20,9 @@ let admin = await users.findOneBy({ role: Role.ADMIN });
 if (!admin) {
   const email = process.env.ADMIN_EMAIL?.toLowerCase();
   const password = process.env.ADMIN_PASSWORD;
-  if (!email || !password || password.length < 8)
-    throw new Error('Set ADMIN_EMAIL and ADMIN_PASSWORD (8+ chars) in .env');
+  if (!email || !password) throw new Error('Set ADMIN_EMAIL and ADMIN_PASSWORD in .env');
+  const problem = passwordProblem(password, { email });
+  if (problem) throw new Error(`ADMIN_PASSWORD: ${problem}`);
   admin = await users.save(
     users.create({
       name: process.env.ADMIN_NAME ?? 'Admin',

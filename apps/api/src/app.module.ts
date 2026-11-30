@@ -1,6 +1,7 @@
 import { Controller, Get, Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { AlertsModule } from './alerts/alerts.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { ClientsModule } from './clients/clients.module.js';
 import { Public } from './common/auth.decorators.js';
@@ -37,6 +38,7 @@ class HealthController {
     OrdersModule,
     QuotationsModule,
     MarketModule,
+    AlertsModule,
   ],
   controllers: [HealthController],
 })

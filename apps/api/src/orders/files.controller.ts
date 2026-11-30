@@ -17,7 +17,7 @@ import type { Response } from 'express';
 import { DataSource } from 'typeorm';
 import { CurrentUser, Roles } from '../common/auth.decorators.js';
 import { Role, User } from '../users/user.entity.js';
-import { ALLOWED_MIME_TYPES, FileStorage, MAX_UPLOAD_BYTES } from './file-storage.js';
+import { ALLOWED_MIME_TYPES, contentMatches, FileStorage, INLINE_TYPES, MAX_UPLOAD_BYTES } from './file-storage.js';
 import { StoredFile } from './order.entities.js';
 
 interface Upload {
@@ -42,6 +42,9 @@ export class FilesController {
     if (!file?.buffer?.length) throw new BadRequestException('Attach the file as "file"');
     if (!ALLOWED_MIME_TYPES.has(file.mimetype)) {
       throw new BadRequestException('Only PDF, images, Excel or Word files can be attached');
+    }
+    if (!contentMatches(file.buffer, file.mimetype)) {
+      throw new BadRequestException("The file's content doesn't match its type");
     }
     const storageKey = await this.storage.put(file.buffer, file.originalname);
     const saved = await this.dataSource.getRepository(StoredFile).save({
@@ -73,9 +76,11 @@ export class FilesController {
     res.setHeader('Content-Type', file.mimeType);
     res.setHeader(
       'Content-Disposition',
-      `inline; filename="${file.originalName.replace(/[^\x20-\x7e]|"/g, '_')}"; filename*=UTF-8''${encodeURIComponent(file.originalName)}`,
+      `${INLINE_TYPES.has(file.mimeType) ? 'inline' : 'attachment'}; filename="${file.originalName.replace(/[^\x20-\x7e]|"/g, '_')}"; filename*=UTF-8''${encodeURIComponent(file.originalName)}`,
     );
     res.setHeader('X-Content-Type-Options', 'nosniff');
+    // The browser's PDF viewer needs to run on this response; pictures and others stay locked down.
+    if (file.mimeType === 'application/pdf') res.removeHeader('Content-Security-Policy');
     res.setHeader('Cache-Control', 'private, max-age=3600');
     return new StreamableFile(await this.storage.read(file.storageKey));
   }

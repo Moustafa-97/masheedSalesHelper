@@ -164,7 +164,7 @@ export class OrdersService {
    * LCs still being collected after 20 days, guarantee cheques older than six months, guarantees
    * expiring within 30 days, and bounced guarantee cheques with no replacement.
    */
-  private async followUps(user: User) {
+  async followUps(user: User) {
     const rep = user.role === Role.REP ? user.id : null;
     const rows: FollowUp[] = await this.dataSource.query(
       `SELECT * FROM (

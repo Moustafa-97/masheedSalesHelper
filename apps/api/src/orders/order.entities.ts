@@ -458,6 +458,10 @@ export class Payment {
   @CreateDateColumn({ type: 'timestamptz' })
   createdAt: Date;
 
+  /** Last change (status, approval…): a bounce is alerted when it's recent. */
+  @UpdateDateColumn({ type: 'timestamptz' })
+  updatedAt: Date;
+
   @Column({ type: 'timestamptz', nullable: true })
   removedAt: Date | null;
 
