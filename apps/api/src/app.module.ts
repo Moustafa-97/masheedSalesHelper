@@ -8,6 +8,7 @@ import { Public } from './common/auth.decorators.js';
 import { databaseOptions } from './database/options.js';
 import { MarketModule } from './market/market.module.js';
 import { OrdersModule } from './orders/orders.module.js';
+import { PortalModule } from './portal/portal.module.js';
 import { ProductsModule } from './products/products.module.js';
 import { QuotationsModule } from './quotations/quotations.module.js';
 import { UsersModule } from './users/users.module.js';
@@ -39,6 +40,7 @@ class HealthController {
     QuotationsModule,
     MarketModule,
     AlertsModule,
+    PortalModule,
   ],
   controllers: [HealthController],
 })

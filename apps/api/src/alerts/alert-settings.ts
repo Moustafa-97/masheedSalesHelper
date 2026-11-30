@@ -48,6 +48,10 @@ export class AlertSettings {
   @IsBoolean() staleOrders: boolean;
   @IsInt() @Min(1) @Max(60) staleOrderDays: number;
 
+  /** Clients with an amount owed whose last stamped balance confirmation is older than this (or missing). */
+  @IsBoolean() balanceConfirmation: boolean;
+  @IsInt() @Min(1) @Max(24) balanceConfirmationMonths: number;
+
   /** Sent quotations with no answer after this many days. */
   @IsBoolean() quoteFollowUp: boolean;
   @IsInt() @Min(1) @Max(60) quoteFollowUpDays: number;
@@ -77,6 +81,8 @@ export const DEFAULT_ALERTS: AlertSettings = {
   staleOrderDays: 3,
   quoteFollowUp: true,
   quoteFollowUpDays: 3,
+  balanceConfirmation: true,
+  balanceConfirmationMonths: 6,
 };
 
 export const TIMEZONE = 'Asia/Riyadh';
@@ -102,6 +108,6 @@ export function localNow(now = new Date()) {
 }
 
 export const isAlertKey = (k: string): k is keyof AlertSettings => k in DEFAULT_ALERTS;
-export const ALERT_SECTIONS = ['credit', 'cheques', 'bounced', 'guarantees', 'lc', 'overdue', 'staleOrders', 'quotes'] as const;
+export const ALERT_SECTIONS = ['credit', 'cheques', 'bounced', 'guarantees', 'lc', 'overdue', 'staleOrders', 'quotes', 'confirmations'] as const;
 export type AlertSection = (typeof ALERT_SECTIONS)[number];
 export const IS_IN_SECTIONS = IsIn(ALERT_SECTIONS as unknown as string[]);

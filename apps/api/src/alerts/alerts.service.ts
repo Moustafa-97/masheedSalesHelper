@@ -42,6 +42,7 @@ const W = {
       overdue: 'عملاء عليهم متأخرات',
       staleOrders: 'طلبيات محتاجة تحديث',
       quotes: 'عروض أسعار من غير رد',
+      confirmations: 'مصادقات رصيد محتاجة تجديد',
     } as Record<AlertSection, string>,
     usage: (pct: number, available: string) => `استخدم ${pct}% من الحد · المتاح ${available}`,
     chequeDue: (d: string) => `شيك ميعاده ${d}`,
@@ -54,6 +55,7 @@ const W = {
     overdue: (amount: string, n: number, stop: boolean) => `متأخر ${amount} من ${n} يوم${stop ? ' · الطلبيات الجديدة موقوفة' : ''}`,
     stale: (label: string, n: number) => `طلبية ${label} من غير تحديث من ${n} يوم`,
     quote: (label: string, n: number) => `عرض ${label} اتبعت من ${n} يوم ومفيش رد`,
+    confirmation: (d: string | null) => (d ? `آخر مصادقة رصيد بتاريخ ${d}` : 'مفيش مصادقة رصيد متسجلة'),
     open: 'افتح',
     footer: 'تنبيه من نظام متابعة المبيعات. تقدر تغيّر التنبيهات من صفحة الإعدادات.',
     nothing: 'مفيش حاجة محتاجة متابعة النهارده.',
@@ -70,6 +72,7 @@ const W = {
       overdue: 'Clients with overdue amounts',
       staleOrders: 'Orders needing an update',
       quotes: 'Quotations with no reply',
+      confirmations: 'Balance confirmations to renew',
     } as Record<AlertSection, string>,
     usage: (pct: number, available: string) => `${pct}% of the limit used · ${available} available`,
     chequeDue: (d: string) => `Cheque due ${d}`,
@@ -82,6 +85,7 @@ const W = {
     overdue: (amount: string, n: number, stop: boolean) => `${amount} overdue for ${n} days${stop ? ' · new orders stopped' : ''}`,
     stale: (label: string, n: number) => `Order ${label} not updated for ${n} days`,
     quote: (label: string, n: number) => `Quotation ${label} sent ${n} days ago, no reply`,
+    confirmation: (d: string | null) => (d ? `Last balance confirmation dated ${d}` : 'No balance confirmation on file'),
     open: 'Open',
     footer: 'Alert from the sales tracking system. Change the alerts from the settings page.',
     nothing: 'Nothing needs following up today.',
@@ -295,6 +299,28 @@ export class AlertsService implements OnApplicationBootstrap, OnApplicationShutd
       items.sort((a, b) => (b.pct ?? 0) - (a.pct ?? 0));
     }
 
+    if (s.balanceConfirmation) {
+      // Only clients who owe something: a confirmation of a zero balance isn't worth chasing.
+      const rows: { clientId: string; clientName: string; last: string | null }[] = await this.dataSource.query(
+        `SELECT c.id AS "clientId", c.name AS "clientName",
+                (SELECT to_char(max(b."asOfDate"), 'YYYY-MM-DD') FROM balance_confirmations b
+                  WHERE b."clientId" = c.id AND b."removedAt" IS NULL) AS last
+           FROM clients c
+          WHERE c.status = 'ACTIVE' AND ($1::uuid IS NULL OR c."repId" = $1)`,
+        [rep],
+      );
+      const cutoff = new Date();
+      cutoff.setMonth(cutoff.getMonth() - s.balanceConfirmationMonths);
+      const limit = cutoff.toISOString().slice(0, 10);
+      for (const r of rows.filter((r) => !r.last || r.last < limit)) {
+        const client = clients.find((c) => c.id === r.clientId) ?? (await this.dataSource.getRepository(Client).findOneBy({ id: r.clientId }));
+        if (!client) continue;
+        const balance = (await this.accounts.account(client)).balance;
+        if (balance <= 0) continue;
+        items.push({ section: 'confirmations', kind: r.last ? 'OLD' : 'NONE', clientId: r.clientId, clientName: r.clientName, ref: null, amount: balance, date: r.last, pct: null, days: null });
+      }
+    }
+
     if (s.cheques) {
       const rows: { amount: number; date: string; clientId: string; clientName: string; late: number }[] = await this.dataSource.query(
         `SELECT p.amount::float AS amount, to_char(p."dueDate", 'YYYY-MM-DD') AS date, c.id AS "clientId", c.name AS "clientName",
@@ -412,6 +438,8 @@ export class AlertsService implements OnApplicationBootstrap, OnApplicationShutd
         return w.stale(i.ref?.label ?? '', i.days ?? 0);
       case 'quotes':
         return w.quote(i.ref?.label ?? '', i.days ?? 0);
+      case 'confirmations':
+        return w.confirmation(i.date) + (i.amount ? ` · ${money(i.amount)}` : '');
     }
   }
 
@@ -422,7 +450,7 @@ export class AlertsService implements OnApplicationBootstrap, OnApplicationShutd
   }
 
   private grouped(items: AlertItem[]) {
-    const order: AlertSection[] = ['bounced', 'credit', 'overdue', 'cheques', 'lc', 'guarantees', 'staleOrders', 'quotes'];
+    const order: AlertSection[] = ['bounced', 'credit', 'overdue', 'cheques', 'lc', 'guarantees', 'confirmations', 'staleOrders', 'quotes'];
     return order.map((section) => ({ section, items: items.filter((i) => i.section === section) })).filter((g) => g.items.length);
   }
 

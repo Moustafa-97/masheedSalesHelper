@@ -8,5 +8,6 @@ import { Guarantees1795627395114 } from './1795627395114-Guarantees.js';
 import { Quotations1795800599469 } from './1795800599469-Quotations.js';
 import { MarketPrices1795803021443 } from './1795803021443-MarketPrices.js';
 import { AlertsSecurity1796045812840 } from './1796045812840-AlertsSecurity.js';
+import { Portal1796050387862 } from './1796050387862-Portal.js';
 
-export const migrations = [Init1795287032185, ProductCatalogue1795293848418, Orders1795452385702, PaymentMethods1795625143093, ChequeApproval1795625784083, Guarantees1795627395114, Quotations1795800599469, MarketPrices1795803021443, AlertsSecurity1796045812840];
+export const migrations = [Init1795287032185, ProductCatalogue1795293848418, Orders1795452385702, PaymentMethods1795625143093, ChequeApproval1795625784083, Guarantees1795627395114, Quotations1795800599469, MarketPrices1795803021443, AlertsSecurity1796045812840, Portal1796050387862];

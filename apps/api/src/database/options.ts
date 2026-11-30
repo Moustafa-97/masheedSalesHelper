@@ -15,6 +15,7 @@ import {
   StoredFile,
 } from '../orders/order.entities.js';
 import { AlertMark, CreditAlertLevel, EmailLog, Setting } from '../alerts/alert.entities.js';
+import { BalanceConfirmation, PortalInvite, PortalView } from '../portal/portal.entities.js';
 import { LoginChallenge, LoginEvent, LoginThrottle, TrustedDevice } from '../security/security.entities.js';
 import { Competitor, LostDeal, LostDealLine, MarketPrice } from '../market/market.entities.js';
 import { Quotation, QuotationEvent, QuotationLine } from '../quotations/quotation.entities.js';
@@ -54,6 +55,9 @@ export const entities = [
   LoginThrottle,
   TrustedDevice,
   LoginChallenge,
+  PortalInvite,
+  PortalView,
+  BalanceConfirmation,
 ];
 
 /**
