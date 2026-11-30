@@ -10,6 +10,7 @@ export interface User {
   jobTitle: string | null;
   clientId: string | null;
   locale: Locale;
+  twoFactor?: boolean;
   isActive: boolean;
   supplyContactName: string | null;
   supplyContactPhone: string | null;
@@ -581,4 +582,78 @@ export interface AcceptedPrice {
   quotationId: string;
   number: string;
   acceptedAt: string;
+}
+
+export type LoginOutcome = "OK" | "BAD_PASSWORD" | "LOCKED" | "CODE_SENT" | "BAD_CODE" | "CODE_FAILED";
+
+export interface LoginEventView {
+  id: string;
+  userId: string | null;
+  identifier: string;
+  ip: string | null;
+  userAgent: string | null;
+  outcome: LoginOutcome;
+  createdAt: string;
+  user?: { id: string; name: string } | null;
+}
+
+export interface SecurityInfo {
+  twoFactor: boolean;
+  mailConfigured: boolean;
+  devices: { id: string; userAgent: string | null; ip: string | null; lastUsedAt: string | null; expiresAt: string; createdAt: string }[];
+  logins: LoginEventView[];
+}
+
+export type AlertSection = "credit" | "cheques" | "bounced" | "guarantees" | "lc" | "overdue" | "staleOrders" | "quotes";
+
+export interface AlertItem {
+  section: AlertSection;
+  kind: string;
+  clientId: string | null;
+  clientName: string;
+  ref: { type: "order" | "quotation"; id: string; label: string } | null;
+  amount: number | null;
+  date: string | null;
+  pct: number | null;
+  days: number | null;
+}
+
+export interface AlertSettings {
+  digestEnabled: boolean;
+  digestTime: string;
+  digestDays: number[];
+  credit: boolean;
+  creditSteps: number[];
+  instantCreditPct: number;
+  cheques: boolean;
+  chequeDaysBefore: number;
+  instantBounced: boolean;
+  guaranteeExpiring: boolean;
+  guaranteeExpiryDays: number;
+  guaranteeOld: boolean;
+  awaitingReplacement: boolean;
+  lcAttention: boolean;
+  overdue: boolean;
+  staleOrders: boolean;
+  staleOrderDays: number;
+  quoteFollowUp: boolean;
+  quoteFollowUpDays: number;
+}
+
+export interface AlertSettingsView {
+  alerts: AlertSettings;
+  mail: { provider: "brevo" | "smtp" | "log"; configured: boolean; from: string | null };
+}
+
+export interface EmailLogEntry {
+  id: string;
+  userId: string | null;
+  to: string;
+  subject: string;
+  kind: "DIGEST" | "INSTANT" | "TEST" | "LOGIN_CODE" | "SECURITY";
+  status: "SENT" | "FAILED";
+  provider: string;
+  items: number;
+  error: string | null;
+  createdAt: string;
 }

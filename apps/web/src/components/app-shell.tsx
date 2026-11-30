@@ -8,7 +8,7 @@ import { api } from "@/lib/api";
 import { useMe } from "@/lib/hooks";
 import { useI18n, type MessageKey } from "@/lib/i18n";
 import type { Role } from "@/lib/types";
-import { BoxIcon, HomeIcon, LogoutIcon, MarketIcon, OrdersIcon, PersonIcon, QuoteIcon, ShieldIcon, UsersIcon } from "./icons";
+import { BellIcon, BoxIcon, HomeIcon, LogoutIcon, MarketIcon, OrdersIcon, PersonIcon, QuoteIcon, ShieldIcon, UsersIcon } from "./icons";
 import { Muted } from "./ui";
 
 type NavItem = {
@@ -28,6 +28,7 @@ const NAV: NavItem[] = [
   { href: "/market", label: "market", icon: MarketIcon, roles: ["ADMIN", "REP"] },
   { href: "/products", label: "products", icon: BoxIcon, roles: ["ADMIN", "REP"], desktopOnly: true },
   { href: "/users", label: "users", icon: ShieldIcon, roles: ["ADMIN"], desktopOnly: true },
+  { href: "/settings", label: "settings", icon: BellIcon, roles: ["ADMIN", "REP"], desktopOnly: true },
   // On the phone, the profile is the icon at the top so the market fits in the bottom bar.
   { href: "/profile", label: "profile", icon: PersonIcon, roles: ["ADMIN", "REP", "CLIENT"], desktopOnly: true },
 ];

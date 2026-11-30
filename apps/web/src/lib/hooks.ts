@@ -26,6 +26,11 @@ import type {
   LostEntry,
   MarketAnalysis,
   MarketPrice,
+  AlertItem,
+  AlertSettingsView,
+  EmailLogEntry,
+  LoginEventView,
+  SecurityInfo,
 } from "./types";
 
 export const useMe = () => useQuery({ queryKey: ["me"], queryFn: () => api<User>("/auth/me") });
@@ -143,3 +148,10 @@ export const useLatestMarket = (variantIds: string[]) => {
 
 export const useMarketAnalysis = (filters: RangeFilters) =>
   useQuery({ queryKey: ["market-analysis", filters], queryFn: () => api<MarketAnalysis>(`/market/analysis${query(filters)}`) });
+
+export const useSecurity = () => useQuery({ queryKey: ["security"], queryFn: () => api<SecurityInfo>("/auth/security") });
+export const useLoginEvents = (enabled: boolean) =>
+  useQuery({ queryKey: ["security", "logins"], queryFn: () => api<LoginEventView[]>("/auth/logins"), enabled });
+export const useAlertSettings = () => useQuery({ queryKey: ["alerts", "settings"], queryFn: () => api<AlertSettingsView>("/alerts/settings") });
+export const useAlertsToday = () => useQuery({ queryKey: ["alerts", "today"], queryFn: () => api<AlertItem[]>("/alerts/today") });
+export const useEmailLog = () => useQuery({ queryKey: ["alerts", "log"], queryFn: () => api<EmailLogEntry[]>("/alerts/log") });

@@ -19,7 +19,9 @@ Sales tracking for reps: clients and credit limits, products, orders, collection
 
 **Phase 4 (market):** every price carries its payment terms (cash or credit days: 2,750 cash and 2,830 on 45 days are different prices), quotations included; a competitors list added to as you go (spelling case doesn't matter; the admin can rename or merge two names); a quotation is lost with a fixed reason (price, payment terms, delivery, availability, relationship, other), the competitor, their terms and their price per line, and can be reopened; any quotation can be edited or have its status corrected (accepted ↔ lost, acceptance date, loss details) even when closed, and every change is kept in its history with before → after, line by line, to follow the negotiation; lost deals without a quotation; market prices from the market, clients or suppliers, with the lost deals' prices added automatically; an analysis page (our latest accepted price against the latest and lowest market price at the same terms, lost value by month, reason and competitor, quotation win rate); the latest market price shown under prices while quoting or ordering. Reps see their own market data; the admin sees everyone's.
 
-Next: email alerts → client portal → admin dashboard and deployment.
+**Phase 5 (alerts and security):** a morning summary by email (8:30 Riyadh by default, days and time changeable) with each rep's own follow-ups and everyone's for the admin: credit use steps (50/75/90%), collection cheques before their date, expiring and old guarantee cheques, bounced guarantees waiting for a replacement, LCs past 20 days, clients past their overdue stop, orders and sent quotations with no update for 3 days; an immediate email when a client crosses the urgent step (90%) or a cheque bounces; nothing sent twice; settings, today's list, a test email and an email log in **Settings**. Security: wrong passwords lock the sign-in (5 tries, longer each time) and warn the owner and the admin; optional two-step sign-in with an emailed code, trusted browsers for 30 days; a password change or "sign out of every device" ends every session; passwords of 10+ characters that aren't common or built on the email/phone; a sign-in log; strict browser protections (Content-Security-Policy with a per-request nonce, no framing, no sniffing), changes refused from other sites, uploaded files checked by their real content, and the API refusing to start in production with unsafe settings.
+
+Next: client portal → admin dashboard and deployment.
 
 ## Run it on Windows
 
@@ -62,6 +64,24 @@ npx neon@latest deploy
 `deploy` writes `DATABASE_URL` (pooled) and `DATABASE_URL_UNPOOLED` (direct) into `apps\api\.env`. You can instead copy both connection strings from the Neon console (Connect → "Connection pooling" on, then off). The API uses the pooled URL; migrations and `npm run seed` use the direct one. Neon URLs carry `sslmode=require`, so leave `DATABASE_SSL=false`.
 
 The database holds only text and numbers. Uploaded files (POs, delivery notes, cheque images) will go to file storage, not into Postgres.
+
+## Email (Brevo)
+
+1. Create a free account at brevo.com.
+2. **Senders, Domains & Dedicated IPs → Senders → Add a sender**: your email, then click the link Brevo sends you.
+3. **SMTP & API → API keys → Generate a new API key**.
+4. In `apps/api/.env`: `BREVO_API_KEY=...`, `MAIL_FROM=<the sender you confirmed>`, `MAIL_FROM_NAME=Masheed Sales`, then restart the API.
+5. **Settings → Send a test email.** If it lands in Spam, mark it "not spam" once.
+
+Outlook (Microsoft 365) can be used instead with `MAIL_PROVIDER=smtp` and the `SMTP_*` settings, but Microsoft turns SMTP sending off by default for every company from the end of December 2026, so it only works if Masheed's IT turns it back on.
+
+The API sends while it runs: on this computer, a summary missed while it was off goes out as soon as it starts (same day).
+
+## Security
+
+- Turn on **two-step sign-in** in your profile once the test email arrives.
+- Locked out (email not arriving, too many tries)? On the computer running the API: `npm run security -- disable-2fa you@masheed.com`, `npm run security -- unlock you@masheed.com` or `npm run security -- sign-out you@masheed.com` (from `apps/api`).
+- Before going online: new Neon password, a new `JWT_SECRET` (`openssl rand -base64 48`), `COOKIE_SECURE=true`, `WEB_ORIGIN=https://…`. The API refuses to start in production without them.
 
 ## Tests
 
