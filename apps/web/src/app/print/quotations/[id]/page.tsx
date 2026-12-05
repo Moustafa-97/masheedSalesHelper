@@ -1,7 +1,8 @@
 "use client";
 
 import { useParams } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
+import { ALTURKI_LOGO, MASHEED_LOGO } from "@/lib/brand-logos";
 import { useQuotation } from "@/lib/hooks";
 import { formatQty } from "@/lib/orders";
 import { COMPANY, defaultPdfName, money2, printDate, UNIT_EN } from "@/lib/quotation";
@@ -23,13 +24,22 @@ export default function PrintQuotation() {
   const { id } = useParams<{ id: string }>();
   const { data: q } = useQuotation(id);
 
+  const pageRef = useRef<HTMLDivElement>(null);
+
+  /** Opens the print window only once every image (the logos) is decoded and the font is ready. */
+  const printWhenReady = async () => {
+    const imgs = [...(pageRef.current?.querySelectorAll("img") ?? [])];
+    await Promise.all(imgs.map((img) => img.decode().catch(() => undefined)));
+    await document.fonts.ready;
+    // One more frame so the decoded images are painted before the print snapshot.
+    await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 50)));
+    window.print();
+  };
+
   useEffect(() => {
     if (!q) return;
     document.title = q.pdfName || defaultPdfName(q.date);
-    // Wait for the logos and the font before opening the print window.
-    const go = () => setTimeout(() => window.print(), 300);
-    if (document.readyState === "complete") go();
-    else window.addEventListener("load", go, { once: true });
+    void printWhenReady();
   }, [q]);
 
   if (!q) return null;
@@ -48,7 +58,7 @@ export default function PrintQuotation() {
   ];
 
   return (
-    <div dir="ltr" className="quote-root bg-neutral-200 print:bg-white">
+    <div ref={pageRef} dir="ltr" className="quote-root bg-neutral-200 print:bg-white">
       <style>{`
         @page { size: A4; margin: 0; }
         @media print { .no-print { display: none !important; } body { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
@@ -57,7 +67,7 @@ export default function PrintQuotation() {
 
       <div className="no-print sticky top-0 z-10 flex items-center justify-center gap-3 bg-brand-900 p-3 text-sm text-white">
         <span dir="rtl">في نافذة الطباعة اختار &quot;حفظ كـ PDF&quot;</span>
-        <button onClick={() => window.print()} className="rounded-lg bg-accent-500 px-4 py-2 font-bold text-ink">
+        <button onClick={() => void printWhenReady()} className="rounded-lg bg-accent-500 px-4 py-2 font-bold text-ink">
           Save as PDF
         </button>
       </div>
@@ -65,7 +75,7 @@ export default function PrintQuotation() {
       <div className="quote-page relative mx-auto flex min-h-[297mm] w-[210mm] flex-col bg-white px-[18mm] pb-[12mm] pt-[10mm] text-[11pt] text-black shadow print:shadow-none">
         <header className="flex items-end justify-between">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/brand/masheed.png" alt="Masheed" className="h-[17mm]" />
+          <img src={MASHEED_LOGO} alt="Masheed" className="h-[17mm]" />
           <div dir="rtl" className="pb-2 text-[15pt]">{COMPANY.nameAr}</div>
         </header>
 
@@ -134,7 +144,7 @@ export default function PrintQuotation() {
             {COMPANY.footer.map((f) => <div key={f}>{f}</div>)}
           </div>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/brand/alturki.png" alt="Alturki" className="h-[12mm]" />
+          <img src={ALTURKI_LOGO} alt="Alturki" className="h-[12mm]" />
         </footer>
       </div>
     </div>
