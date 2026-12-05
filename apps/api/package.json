@@ -24,7 +24,8 @@
     "seed": "nest build && node dist/seed.js",
     "seed:demo": "nest build && node dist/seed.js --demo",
     "security": "nest build && node dist/security-cli.js",
-    "files:to-r2": "nest build && node dist/files-to-r2.js"
+    "files:to-r2": "nest build && node dist/files-to-r2.js",
+    "reset-data": "nest build && node dist/reset-data.js"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1181.0",
