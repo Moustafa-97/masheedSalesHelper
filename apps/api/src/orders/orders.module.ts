@@ -48,6 +48,7 @@ import {
   UnitPriceDto,
   UpdateLineDto,
   UpdateOrderDto,
+  ForceStatusDto,
 } from './orders.dto.js';
 import { OrdersExportService } from './orders-export.service.js';
 import { OrdersService } from './orders.service.js';
@@ -101,6 +102,13 @@ export class OrdersController {
   @Put(':id/status')
   status(@CurrentUser() user: User, @Id() id: string, @Body() dto: StatusDto) {
     return this.orders.setStatus(user, id, dto.status);
+  }
+
+  /** Admin: a status set by hand (old orders without documents), or back to automatic. */
+  @Post(':id/force-status')
+  @Roles(Role.ADMIN)
+  forceStatus(@CurrentUser() user: User, @Id() id: string, @Body() dto: ForceStatusDto) {
+    return this.orders.forceStatus(user, id, dto.status ?? null, dto.reason);
   }
 
   @Post(':id/cancel')

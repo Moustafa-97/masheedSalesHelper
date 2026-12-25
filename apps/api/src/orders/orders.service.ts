@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
   UnprocessableEntityException,
@@ -467,8 +468,30 @@ export class OrdersService {
         ].filter(Boolean);
         if (missing.length) throw new ConflictException(`Still needed: ${missing.join(', ')}`);
       }
-      await m.update(Order, { id }, { status });
+      await m.update(Order, { id }, { status, statusForcedAt: null, statusForcedReason: null });
       await this.event(m, id, user, 'STATUS', { from: order.status, to: status });
+    });
+    return this.get(user, id);
+  }
+
+  /**
+   * Admin: puts the order in a status whatever its documents (old orders delivered long ago), with a
+   * reason kept in its history. The status then stays as set. `status` null hands it back to the
+   * automatic rules (delivery notes, invoices).
+   */
+  async forceStatus(user: User, id: string, status: OrderStatus | null, reason: string) {
+    if (user.role !== Role.ADMIN) throw new ForbiddenException('Only an admin can set a status by hand');
+    if (status === OrderStatus.CANCELLED) throw new BadRequestException('Use cancel, with a reason');
+    await this.write(async (m) => {
+      const order = await this.editable(user, id, m);
+      if (status === null) {
+        await m.update(Order, { id }, { statusForcedAt: null, statusForcedReason: null });
+        await this.event(m, id, user, 'STATUS_RELEASED', { reason: reason.trim() });
+        await this.syncStatus(m, order, user);
+        return;
+      }
+      await m.update(Order, { id }, { status, statusForcedAt: new Date(), statusForcedReason: reason.trim() });
+      await this.event(m, id, user, 'STATUS_FORCED', { from: order.status, to: status, reason: reason.trim() });
     });
     return this.get(user, id);
   }
@@ -795,7 +818,9 @@ export class OrdersService {
    * purchase invoice, to INVOICED once a sales invoice is added, and back when that stops being true.
    */
   private async syncStatus(m: EntityManager, order: Order, user: User) {
-    const { status } = await m.findOneByOrFail(Order, { id: order.id });
+    const { status, statusForcedAt } = await m.findOneByOrFail(Order, { id: order.id });
+    // A status set by an admin stays until it's handed back to the automatic rules.
+    if (statusForcedAt) return;
     const c = await this.loadChecklist(m, order.id);
     const complete = c.fullyDelivered && c.hasDeliveryNote && c.hasPurchaseInvoice;
     let next = status;

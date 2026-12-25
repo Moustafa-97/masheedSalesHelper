@@ -148,6 +148,16 @@ export class Order {
   @Column({ type: 'text', nullable: true })
   cancelReason: string | null;
 
+  /**
+   * Set when an admin put the order in its status by hand (old orders without their documents):
+   * the status then stays as set instead of following the delivery notes and invoices.
+   */
+  @Column({ type: 'timestamptz', nullable: true })
+  statusForcedAt: Date | null;
+
+  @Column({ type: 'text', nullable: true })
+  statusForcedReason: string | null;
+
   @OneToMany(() => OrderLine, (l) => l.order)
   lines: OrderLine[];
 
@@ -364,6 +374,8 @@ export enum PaymentMethod {
   CASH = 'CASH',
   CHEQUE = 'CHEQUE',
   LC = 'LC',
+  /** Debt written off by a management decision: clears the balance, but isn't money collected. */
+  WRITE_OFF = 'WRITE_OFF',
 }
 
 /**

@@ -47,7 +47,7 @@ export class DashboardService {
     const collectedRows: { month: string; collected: number }[] = await this.dataSource.query(
       `SELECT to_char(coalesce(p."collectedDate", p.date), 'YYYY-MM') AS month, sum(p.amount)::float AS collected
          FROM payments p
-        WHERE p.status = 'RECEIVED' AND p."removedAt" IS NULL AND coalesce(p."collectedDate", p.date) >= $1
+        WHERE p.status = 'RECEIVED' AND p.method <> 'WRITE_OFF' AND p."removedAt" IS NULL AND coalesce(p."collectedDate", p.date) >= $1
         GROUP BY 1`,
       [from],
     );
@@ -107,7 +107,7 @@ export class DashboardService {
                            JOIN order_lines l ON l."orderId" = o.id AND l."removedAt" IS NULL AND l."purchasePrice" IS NOT NULL
                           WHERE c."repId" = u.id AND o.status <> 'CANCELLED' AND o."orderDate" >= $1), 0)::float AS cost,
                 coalesce((SELECT sum(p.amount) FROM payments p JOIN clients c ON c.id = p."clientId"
-                          WHERE c."repId" = u.id AND p.status = 'RECEIVED' AND p."removedAt" IS NULL
+                          WHERE c."repId" = u.id AND p.status = 'RECEIVED' AND p.method <> 'WRITE_OFF' AND p."removedAt" IS NULL
                             AND coalesce(p."collectedDate", p.date) >= $1), 0)::float AS collected,
                 (SELECT count(*) FROM quotations q JOIN clients c ON c.id = q."clientId"
                   WHERE c."repId" = u.id AND q.status = 'ACCEPTED' AND q."acceptedAt" >= $1)::int AS won,
