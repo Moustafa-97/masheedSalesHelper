@@ -12,7 +12,7 @@ import type { LostDealDetail, LostReason, MarketPrice, PriceSource, Unit } from 
 import { CompetitorInput, itemName, LinkedItems, MarketHint, TermsSelect } from "./market-bits";
 import { Button, Card, Input, Notice, Select, Textarea } from "./ui";
 
-const UNITS: Unit[] = ["TON", "BAG", "PIECE", "M3", "KG", "METER", "GALLON", "TRAILER"];
+const UNITS: Unit[] = ["TON", "BAG", "PIECE", "M3", "M2", "KG", "METER", "GALLON", "TRAILER"];
 const num = (s: string) => (s.trim() === "" ? null : Number(s));
 
 /** Everything that shows market data is refreshed after a change. */

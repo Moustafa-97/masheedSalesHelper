@@ -9,7 +9,7 @@ import { useBrands, useMe, useProducts, useVariants } from "@/lib/hooks";
 import { useI18n } from "@/lib/i18n";
 import type { ImportSummary, Unit, Variant } from "@/lib/types";
 
-const UNITS: Unit[] = ["TON", "BAG", "PIECE", "M3", "KG", "METER", "GALLON", "TRAILER"];
+const UNITS: Unit[] = ["TON", "BAG", "PIECE", "M3", "M2", "KG", "METER", "GALLON", "TRAILER"];
 const ZONE_KEY = "products.zone";
 
 function useSave<T>(path: string, method: "POST" | "PATCH" = "POST") {

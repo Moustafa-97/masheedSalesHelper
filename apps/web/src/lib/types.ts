@@ -40,7 +40,7 @@ export interface Client {
   createdAt: string;
 }
 
-export type Unit = "TON" | "BAG" | "M3" | "PIECE" | "KG" | "METER" | "GALLON" | "TRAILER";
+export type Unit = "TON" | "BAG" | "M3" | "M2" | "PIECE" | "KG" | "METER" | "GALLON" | "TRAILER";
 
 export interface Brand {
   id: string;
