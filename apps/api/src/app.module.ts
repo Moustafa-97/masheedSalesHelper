@@ -3,6 +3,7 @@ import { ConfigModule } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AlertsModule } from './alerts/alerts.module.js';
 import { AuthModule } from './auth/auth.module.js';
+import { ClientArchiveModule } from './clients/client-archive.js';
 import { ClientsModule } from './clients/clients.module.js';
 import { Public } from './common/auth.decorators.js';
 import { databaseOptions } from './database/options.js';
@@ -36,6 +37,7 @@ class HealthController {
     AuthModule,
     UsersModule,
     ClientsModule,
+    ClientArchiveModule,
     ProductsModule,
     OrdersModule,
     QuotationsModule,

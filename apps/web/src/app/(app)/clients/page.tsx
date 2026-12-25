@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
+import { RestoreClientButton } from "@/components/client-archive";
 import { PlusIcon } from "@/components/icons";
 import { Badge, Button, Card, Muted, PageHeader } from "@/components/ui";
 import { formatNumber } from "@/lib/api";
@@ -27,12 +28,15 @@ function ClientsList() {
       <PageHeader
         title={t("clients")}
         actions={
-          <Link href="/clients/new">
-            <Button>
-              <PlusIcon width={18} height={18} />
-              {t("newClient")}
-            </Button>
-          </Link>
+          <div className="flex flex-wrap items-start gap-2">
+            <RestoreClientButton />
+            <Link href="/clients/new">
+              <Button>
+                <PlusIcon width={18} height={18} />
+                {t("newClient")}
+              </Button>
+            </Link>
+          </div>
         }
       />
       <div className="mb-3 flex flex-wrap gap-2">
