@@ -248,7 +248,7 @@ async function workbook() {
 
 describe('2026 sales workbook import', () => {
   it('reads clients, groups orders by number and resolves products', async () => {
-    const plan = await readSalesWorkbook(await workbook());
+    const plan = await readSalesWorkbook((await workbook()) as unknown as Buffer);
     expect(plan.errors).toEqual([]);
 
     expect(plan.clients.map((c) => c.name)).toEqual(['ACME', 'Cash Co']);
@@ -327,7 +327,7 @@ describe('2026 sales workbook import', () => {
 
   it('reports unknown products and clients instead of guessing', async () => {
     const wb = new ExcelJS.Workbook();
-    await wb.xlsx.load(await workbook());
+    await wb.xlsx.load((await workbook()) as unknown as ArrayBuffer);
     wb.getWorksheet('الاوردارات')!.addRow([
       'ACME',
       null,

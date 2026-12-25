@@ -1,5 +1,6 @@
 "use client";
 
+import { ClientDangerZone } from "./client-archive";
 import { BalanceConfirmations, PortalAccountCard } from "./portal-admin";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
@@ -339,6 +340,7 @@ export function ClientAccountPanel({ client }: { client: Client }) {
       <Projects clientId={client.id} />
       <BalanceConfirmations clientId={client.id} />
       <div className="lg:col-span-2"><PortalAccountCard clientId={client.id} /></div>
+      <div className="lg:col-span-2"><ClientDangerZone client={client} /></div>
     </div>
   );
 }
