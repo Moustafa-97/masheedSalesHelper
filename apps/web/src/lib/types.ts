@@ -749,3 +749,26 @@ export interface AdminDashboard {
   };
   reps: { repId: string; name: string; clients: number; sales: number; margin: number; marginPct: number | null; collected: number; won: number; lost: number; winRate: number | null }[];
 }
+
+export interface IncentiveRates {
+  salesRate: number;
+  steelCollectionRate: number;
+}
+
+export interface RepIncentive {
+  rep: { id: string; name: string };
+  nonSteelSales: number;
+  salesIncentive: number;
+  steelCollections: number;
+  collectionIncentive: number;
+  total: number;
+  sales: { orderId: string; number: string; date: string; client: string; amount: number }[];
+  collections: { paymentId: string; date: string; client: string; payment: number; steel: number; steelExVat: number; orders: string[] }[];
+}
+
+export interface IncentiveReport {
+  from: string;
+  to: string;
+  rates: IncentiveRates;
+  reps: RepIncentive[];
+}
