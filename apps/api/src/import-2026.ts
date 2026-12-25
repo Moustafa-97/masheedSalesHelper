@@ -67,20 +67,35 @@ async function run(ds: DataSource, plan: Plan) {
   if (!admin) throw new Error('No admin user in the database');
   const codes = plan.clients.map((c) => c.code).filter((c): c is string => !!c);
   const names = plan.clients.map((c) => c.name.toLowerCase());
-  const clash = await ds.query(
-    `SELECT name, code FROM clients WHERE code = ANY($1) OR lower(name) = ANY($2)`,
+  // A client with the same code or name that holds nothing yet (made by hand in the app) is replaced.
+  const clash: {
+    id: string;
+    name: string;
+    code: string | null;
+    used: number;
+  }[] = await ds.query(
+    `SELECT c.id, c.name, c.code,
+            (SELECT count(*) FROM orders WHERE "clientId" = c.id) + (SELECT count(*) FROM payments WHERE "clientId" = c.id)
+          + (SELECT count(*) FROM quotations WHERE "clientId" = c.id) + (SELECT count(*) FROM client_guarantees WHERE "clientId" = c.id)
+          + (SELECT count(*) FROM client_projects WHERE "clientId" = c.id) + (SELECT count(*) FROM users WHERE "clientId" = c.id)
+          + (SELECT count(*) FROM balance_confirmations WHERE "clientId" = c.id) + (SELECT count(*) FROM lost_deals WHERE "clientId" = c.id) AS used
+       FROM clients c WHERE c.code = ANY($1) OR lower(c.name) = ANY($2)`,
     [codes, names],
   );
+  const inUse = clash.filter((c) => Number(c.used) > 0);
+  const replace = clash.filter((c) => Number(c.used) === 0);
   const orderClash = await ds.query(
     `SELECT number FROM orders WHERE number = ANY($1)`,
     [plan.orders.map((o) => o.number)],
   );
-  if (clash.length || orderClash.length) {
+  if (inUse.length || orderClash.length) {
     console.log(
-      '\nAlready in the database (was this sheet imported before?), nothing was imported:',
+      '\nAlready in the database with data (was this sheet imported before?), nothing was imported:',
     );
-    for (const c of clash)
-      console.log(`  ✗ client ${c.name}${c.code ? ` (${c.code})` : ''}`);
+    for (const c of inUse)
+      console.log(
+        `  ✗ client ${c.name}${c.code ? ` (${c.code})` : ''}: has orders, payments, quotations or other records`,
+      );
     for (const o of orderClash.slice(0, 10))
       console.log(`  ✗ order ${o.number}`);
     process.exit(1);
@@ -138,6 +153,13 @@ async function run(ds: DataSource, plan: Plan) {
       `    + ${i.manual.brand} · ${i.manual.product}${i.manual.spec ? ` · ${i.manual.spec}` : ''} (${i.manual.unit})`,
     );
   }
+  if (replace.length) {
+    console.log(
+      "\nEmpty clients already in the app with the same code or name, replaced by the sheet's:",
+    );
+    for (const c of replace)
+      console.log(`  ↻ ${c.name}${c.code ? ` (${c.code})` : ''}`);
+  }
   if (plan.skipped.length) {
     console.log('\nNot imported:');
     for (const s of plan.skipped) console.log(`  - ${s}`);
@@ -161,6 +183,11 @@ async function run(ds: DataSource, plan: Plan) {
   }
 
   const results = await ds.transaction(async (m) => {
+    for (const c of replace) {
+      for (const t of ['credit_alert_levels', 'portal_views'])
+        await m.query(`DELETE FROM ${t} WHERE "clientId" = $1`, [c.id]);
+      await m.query(`DELETE FROM clients WHERE id = $1`, [c.id]);
+    }
     const variantOf = await resolveVariants(m, [...items.values()]);
     return write(m, plan, admin.id as string, variantOf);
   });
