@@ -39,6 +39,7 @@ const UNIT_AR: Record<string, string> = {
   TON: "طن",
   BAG: "كيس",
   M3: "م³",
+  M2: "م²",
   PIECE: "حبة",
   KG: "كجم",
   METER: "متر",

@@ -10,6 +10,7 @@ export const UNIT_EN: Record<Unit, string> = {
   TON: "Ton",
   BAG: "Bags",
   M3: "M³",
+  M2: "M²",
   PIECE: "Pcs",
   KG: "Kg",
   METER: "M",

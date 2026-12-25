@@ -13,6 +13,7 @@ export enum Unit {
   TON = 'TON',
   BAG = 'BAG',
   M3 = 'M3',
+  M2 = 'M2',
   PIECE = 'PIECE',
   KG = 'KG',
   METER = 'METER',

@@ -14,7 +14,7 @@ import { MarketHint, TermsSelect, useTerms } from "./market-bits";
 import { ItemPicker, Stat } from "./order-bits";
 import { Button, Card, Input, Notice, Select, Textarea } from "./ui";
 
-const UNITS: Unit[] = ["TON", "BAG", "PIECE", "M3", "KG", "METER", "GALLON", "TRAILER"];
+const UNITS: Unit[] = ["TON", "BAG", "PIECE", "M3", "M2", "KG", "METER", "GALLON", "TRAILER"];
 const VAT = 15;
 const round2 = (n: number) => Math.round(n * 100) / 100;
 const num = (s: string) => (s.trim() === "" ? NaN : Number(s));
