@@ -5,8 +5,9 @@
  *
  *   npm run import:2026 -- "C:\path\to\sales_system_full.xlsx"
  *
- * Refuses to run when one of the clients (same code or name) or order numbers already exists, so
- * it can't import the same sheet twice. Make a Neon backup branch first.
+ * A client already in the app (same code or name) is merged into, keeping its own details. One that
+ * already has orders or payments, or an order number already used, stops the import, so the same
+ * sheet can't be imported twice. Make a Neon backup branch first.
  */
 import 'dotenv/config';
 import { readFile } from 'node:fs/promises';
@@ -67,35 +68,47 @@ async function run(ds: DataSource, plan: Plan) {
   if (!admin) throw new Error('No admin user in the database');
   const codes = plan.clients.map((c) => c.code).filter((c): c is string => !!c);
   const names = plan.clients.map((c) => c.name.toLowerCase());
-  // A client with the same code or name that holds nothing yet (made by hand in the app) is replaced.
-  const clash: {
+  // A client already in the app with the same code (or name) is merged into: its own details,
+  // quotations and projects stay, the sheet's orders and payments are added to it. One that already
+  // has orders or payments would be counted twice, so it stops the import.
+  const existing: {
     id: string;
     name: string;
     code: string | null;
-    used: number;
+    openingBalance: number;
+    moves: number;
   }[] = await ds.query(
-    `SELECT c.id, c.name, c.code,
-            (SELECT count(*) FROM orders WHERE "clientId" = c.id) + (SELECT count(*) FROM payments WHERE "clientId" = c.id)
-          + (SELECT count(*) FROM quotations WHERE "clientId" = c.id) + (SELECT count(*) FROM client_guarantees WHERE "clientId" = c.id)
-          + (SELECT count(*) FROM client_projects WHERE "clientId" = c.id) + (SELECT count(*) FROM users WHERE "clientId" = c.id)
-          + (SELECT count(*) FROM balance_confirmations WHERE "clientId" = c.id) + (SELECT count(*) FROM lost_deals WHERE "clientId" = c.id) AS used
+    `SELECT c.id, c.name, c.code, c."openingBalance"::float AS "openingBalance",
+            (SELECT count(*) FROM orders WHERE "clientId" = c.id) + (SELECT count(*) FROM payments WHERE "clientId" = c.id) AS moves
        FROM clients c WHERE c.code = ANY($1) OR lower(c.name) = ANY($2)`,
     [codes, names],
   );
-  const inUse = clash.filter((c) => Number(c.used) > 0);
-  const replace = clash.filter((c) => Number(c.used) === 0);
+  const merge = new Map<string, (typeof existing)[number]>();
+  const problems: string[] = [];
+  for (const e of existing) {
+    const target =
+      plan.clients.find((c) => c.code && e.code && c.code === e.code) ??
+      plan.clients.find((c) => c.name.toLowerCase() === e.name.toLowerCase());
+    if (!target) continue;
+    if (Number(e.moves) > 0)
+      problems.push(
+        `client ${e.name}${e.code ? ` (${e.code})` : ''}: already has orders or payments in the app`,
+      );
+    else if (merge.has(target.key))
+      problems.push(
+        `client ${target.name} matches two clients in the app (${merge.get(target.key)!.name}, ${e.name})`,
+      );
+    else merge.set(target.key, e);
+  }
   const orderClash = await ds.query(
     `SELECT number FROM orders WHERE number = ANY($1)`,
     [plan.orders.map((o) => o.number)],
   );
-  if (inUse.length || orderClash.length) {
+  if (problems.length || orderClash.length) {
     console.log(
-      '\nAlready in the database with data (was this sheet imported before?), nothing was imported:',
+      '\nAlready in the database (was this sheet imported before?), nothing was imported:',
     );
-    for (const c of inUse)
-      console.log(
-        `  ✗ client ${c.name}${c.code ? ` (${c.code})` : ''}: has orders, payments, quotations or other records`,
-      );
+    for (const p of problems) console.log(`  ✗ ${p}`);
     for (const o of orderClash.slice(0, 10))
       console.log(`  ✗ order ${o.number}`);
     process.exit(1);
@@ -153,12 +166,18 @@ async function run(ds: DataSource, plan: Plan) {
       `    + ${i.manual.brand} · ${i.manual.product}${i.manual.spec ? ` · ${i.manual.spec}` : ''} (${i.manual.unit})`,
     );
   }
-  if (replace.length) {
+  if (merge.size) {
     console.log(
-      "\nEmpty clients already in the app with the same code or name, replaced by the sheet's:",
+      "\nClients already in the app: kept with their details, quotations and projects; the sheet's orders and payments are added to them:",
     );
-    for (const c of replace)
-      console.log(`  ↻ ${c.name}${c.code ? ` (${c.code})` : ''}`);
+    for (const [key, e] of merge) {
+      const c = plan.clients.find((x) => x.key === key)!;
+      const opening =
+        Math.abs(e.openingBalance - c.openingBalance) >= 0.01
+          ? `  opening balance ${money(e.openingBalance)} → ${money(c.openingBalance)} (the 2026 orders and payments come in instead)`
+          : '';
+      console.log(`  ↻ ${e.name}${e.code ? ` (${e.code})` : ''}${opening}`);
+    }
   }
   if (plan.skipped.length) {
     console.log('\nNot imported:');
@@ -183,13 +202,14 @@ async function run(ds: DataSource, plan: Plan) {
   }
 
   const results = await ds.transaction(async (m) => {
-    for (const c of replace) {
-      for (const t of ['credit_alert_levels', 'portal_views'])
-        await m.query(`DELETE FROM ${t} WHERE "clientId" = $1`, [c.id]);
-      await m.query(`DELETE FROM clients WHERE id = $1`, [c.id]);
-    }
     const variantOf = await resolveVariants(m, [...items.values()]);
-    return write(m, plan, admin.id as string, variantOf);
+    return write(
+      m,
+      plan,
+      admin.id as string,
+      variantOf,
+      new Map([...merge].map(([k, e]) => [k, e.id])),
+    );
   });
 
   console.log(
@@ -266,9 +286,51 @@ async function write(
   plan: Plan,
   userId: string,
   variantOf: Map<string, string>,
+  mergeInto: Map<string, string>,
 ) {
   const clientId = new Map<string, string>();
   for (const c of plan.clients) {
+    const into = mergeInto.get(c.key);
+    if (into) {
+      // Its own values win; empty ones are filled from the sheet. The opening balance is the sheet's,
+      // since the year's orders and payments are imported.
+      await m.query(
+        `UPDATE clients SET
+            code = COALESCE(code, $2), city = COALESCE(city, $3), "purchasingEmail" = COALESCE("purchasingEmail", $4),
+            "paymentTermsDays" = CASE WHEN "paymentTermsDays" = 0 THEN $5 ELSE "paymentTermsDays" END,
+            "creditLimit" = CASE WHEN "creditLimit" = 0 THEN $6 ELSE "creditLimit" END,
+            "openingBalance" = $7,
+            notes = NULLIF(concat_ws(E'\n', notes, $8::text), '')
+          WHERE id = $1`,
+        [
+          into,
+          c.code,
+          c.city,
+          c.email,
+          c.paymentTermsDays,
+          c.creditLimit,
+          c.openingBalance,
+          c.notes,
+        ],
+      );
+      clientId.set(c.key, into);
+      const [{ n }] = await m.query(
+        `SELECT count(*) n FROM client_guarantees WHERE "clientId" = $1`,
+        [into],
+      );
+      if (c.guarantee && Number(n) === 0) {
+        await m.query(
+          `INSERT INTO client_guarantees ("clientId", type, status, notes, "createdById") VALUES ($1, $2, 'ACTIVE', $3, $4)`,
+          [
+            into,
+            c.guarantee.type,
+            `From the 2026 sheet ("${c.guarantee.text}"): add the amount, number and file.`,
+            userId,
+          ],
+        );
+      }
+      continue;
+    }
     const [row] = await m.query(
       `INSERT INTO clients (code, name, status, "repId", city, "paymentTermsDays", "creditLimit", "openingBalance", "purchasingEmail", notes, "createdAt")
        VALUES ($1, $2, 'ACTIVE', $3, $4, $5, $6, $7, $8, $9, COALESCE($10::date, now())) RETURNING id`,
@@ -301,6 +363,14 @@ async function write(
 
   /* Projects: one per client and name (spellings that differ only in capitals are the same project) */
   const projectId = new Map<string, string>();
+  for (const [key, id] of mergeInto) {
+    for (const p of await m.query(
+      `SELECT id, name FROM client_projects WHERE "clientId" = $1`,
+      [id],
+    )) {
+      projectId.set(`${key}|${String(p.name).toLowerCase()}`, p.id);
+    }
+  }
   for (const o of plan.orders) {
     if (!o.project) continue;
     const k = `${o.clientKey}|${o.project.toLowerCase()}`;
