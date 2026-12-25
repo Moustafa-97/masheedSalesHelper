@@ -8,7 +8,7 @@ import { api } from "@/lib/api";
 import { useMe } from "@/lib/hooks";
 import { useI18n, type MessageKey } from "@/lib/i18n";
 import type { Role } from "@/lib/types";
-import { BellIcon, BoxIcon, HomeIcon, LogoutIcon, MarketIcon, OrdersIcon, PersonIcon, QuoteIcon, ShieldIcon, UsersIcon } from "./icons";
+import { BellIcon, BoxIcon, CoinsIcon, HomeIcon, LogoutIcon, MarketIcon, OrdersIcon, PersonIcon, QuoteIcon, ShieldIcon, UsersIcon } from "./icons";
 import { Muted } from "./ui";
 
 type NavItem = {
@@ -31,6 +31,7 @@ const NAV: NavItem[] = [
   { href: "/portal/orders", label: "orders", icon: OrdersIcon, roles: ["CLIENT"] },
   { href: "/portal/statement", label: "statement", icon: QuoteIcon, roles: ["CLIENT"] },
   { href: "/products", label: "products", icon: BoxIcon, roles: ["ADMIN", "REP"], desktopOnly: true },
+  { href: "/incentives", label: "incentives", icon: CoinsIcon, roles: ["ADMIN", "REP"], desktopOnly: true },
   { href: "/admin", label: "adminDashboard", icon: MarketIcon, roles: ["ADMIN"], desktopOnly: true },
   { href: "/users", label: "users", icon: ShieldIcon, roles: ["ADMIN"], desktopOnly: true },
   { href: "/settings", label: "settings", icon: BellIcon, roles: ["ADMIN", "REP"], desktopOnly: true },
