@@ -29,14 +29,17 @@ export interface ClientAccount {
   openingBalance: number;
   /** All orders that aren't cancelled, incl. VAT, removed lines excluded. */
   ordersTotal: number;
+  /** Money collected (write-offs not included). */
   paid: number;
+  /** Debt written off by a management decision. */
+  writtenOff: number;
   /** Cheques and LCs being collected: not in the balance. */
   pending: number;
   /** Active guarantees of every kind (notes, LCs, LGs, cheques). */
   guarantees: number;
   /** Temporary credit: approved cheques and LCs (payments being collected, and guarantee cheques / LCs). */
   approvedCredit: number;
-  /** What the client owes: opening balance + orders − payments. */
+  /** What the client owes: opening balance + orders − payments − write-offs. */
   balance: number;
   /** creditLimit − balance + approvedCredit: how much more can be ordered. */
   available: number;
@@ -192,7 +195,8 @@ export class AccountService {
   async account(client: Client, m: EntityManager = this.dataSource.manager): Promise<ClientAccount> {
     const orders = await this.orderTotalsOf(m, client.id);
     const [p] = await m.query(
-      `SELECT COALESCE(SUM(amount) FILTER (WHERE status = 'RECEIVED'), 0)::float AS paid,
+      `SELECT COALESCE(SUM(amount) FILTER (WHERE status = 'RECEIVED' AND method <> 'WRITE_OFF'), 0)::float AS paid,
+              COALESCE(SUM(amount) FILTER (WHERE status = 'RECEIVED' AND method = 'WRITE_OFF'), 0)::float AS "writtenOff",
               COALESCE(SUM(amount) FILTER (WHERE status = 'PENDING'), 0)::float AS pending,
               COALESCE(SUM(${PAYMENT_CREDIT_SQL}) FILTER (WHERE status = 'PENDING'), 0)::float AS credit
          FROM payments WHERE "clientId" = $1 AND "removedAt" IS NULL`,
@@ -206,13 +210,15 @@ export class AccountService {
     );
     const ordersTotal = round2(orders.reduce((s, o) => s + o.total, 0));
     const paid = round2(p.paid);
-    const balance = round2(client.openingBalance + ordersTotal - paid);
+    const writtenOff = round2(p.writtenOff);
+    const balance = round2(client.openingBalance + ordersTotal - paid - writtenOff);
     const approvedCredit = round2(p.credit + g.credit);
     return {
       creditLimit: client.creditLimit,
       openingBalance: client.openingBalance,
       ordersTotal,
       paid,
+      writtenOff,
       pending: round2(p.pending),
       guarantees: round2(g.held),
       approvedCredit,
@@ -236,12 +242,12 @@ export class AccountService {
         ? [{ type: 'OPENING' as const, id: null, reference: '', date: openingDate, amount: client.openingBalance }]
         : []),
       ...orders.map((o) => ({ type: 'ORDER' as const, id: o.id, reference: o.number, date: o.date, amount: round2(o.total) })),
-    ].map((d) => ({ ...d, dueDate: addDays(d.date, client.paymentTermsDays), left: d.amount, paidOn: null as string | null }));
+    ].map((d) => ({ ...d, dueDate: addDays(d.date, client.paymentTermsDays), left: d.amount, paidOn: null as string | null, writtenOff: false }));
 
     // A credit opening balance (negative) acts like an early payment.
     const credits = [
-      ...(client.openingBalance < 0 ? [{ date: openingDate, amount: -client.openingBalance }] : []),
-      ...payments.map((p) => ({ date: p.date, amount: p.amount })),
+      ...(client.openingBalance < 0 ? [{ date: openingDate, amount: -client.openingBalance, writeOff: false }] : []),
+      ...payments.map((p) => ({ date: p.date, amount: p.amount, writeOff: p.method === 'WRITE_OFF' })),
     ];
     let unapplied = 0;
     let i = 0;
@@ -252,6 +258,7 @@ export class AccountService {
         const take = Math.min(left, d.left);
         d.left = round2(d.left - take);
         left = round2(left - take);
+        if (c.writeOff) d.writtenOff = true;
         if (d.left <= 0.005) {
           d.paidOn = c.date;
           i++;
@@ -279,7 +286,8 @@ export class AccountService {
     const aging: Record<AgingBucket, number> = { current: 0, d1_30: 0, d31_60: 0, d61_90: 0, d90plus: 0 };
     for (const it of items) aging[it.bucket] = round2(aging[it.bucket] + it.outstanding);
 
-    const paidOrders = debts.filter((d) => d.type === 'ORDER' && d.paidOn);
+    // Orders settled (even partly) by a write-off weren't really paid: left out of the collection days.
+    const paidOrders = debts.filter((d) => d.type === 'ORDER' && d.paidOn && !d.writtenOff);
     const weight = paidOrders.reduce((s, d) => s + d.amount, 0);
     const avgCollectionDays = weight
       ? Math.round(paidOrders.reduce((s, d) => s + d.amount * Math.max(0, daysBetween(d.date, d.paidOn!)), 0) / weight)

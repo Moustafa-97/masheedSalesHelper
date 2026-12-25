@@ -7,7 +7,7 @@ import clsx from "clsx";
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { api } from "@/lib/api";
-import { useAcceptedPrices, useOrders, usePayments, useProjects, useQuotations, useVariants } from "@/lib/hooks";
+import { useAcceptedPrices, useAccount, useMe, useOrders, usePayments, useProjects, useQuotations, useVariants } from "@/lib/hooks";
 import { quoteTone } from "@/lib/quotation";
 import { useI18n } from "@/lib/i18n";
 import { fileUrl, formatMoney, today, uploadFile } from "@/lib/orders";
@@ -65,6 +65,8 @@ function PaymentRow({ clientId, p, refresh }: { clientId: string; p: Payment; re
   const { t } = useI18n();
   const [error, setError] = useState<string | null>(null);
   const [approving, setApproving] = useState(false);
+  const { data: me } = useMe();
+  const admin = me?.role === "ADMIN";
   const setStatus = (status: "RECEIVED" | "BOUNCED", reason?: string) =>
     api(`/clients/${clientId}/payments/${p.id}/status`, { method: "PUT", body: { status, reason, collectedDate: today() } })
       .then(refresh)
@@ -117,6 +119,16 @@ function PaymentRow({ clientId, p, refresh }: { clientId: string; p: Payment; re
           )}
         </div>
       )}
+      {p.method === "WRITE_OFF" && (
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          <span className="text-muted">
+            {t("writeOffBy")}: {p.approvedBy}
+          </span>
+          {p.approvalFile && (
+            <a href={fileUrl(p.approvalFile.id)} target="_blank" rel="noreferrer" className="text-brand-700 underline">{t("approvalProof")}</a>
+          )}
+        </div>
+      )}
       {p.notes && <p className="whitespace-pre-line text-xs text-muted">{p.notes}</p>}
       {approving && (
         <ApprovalForm
@@ -148,14 +160,70 @@ function PaymentRow({ clientId, p, refresh }: { clientId: string; p: Payment; re
               )}
             </>
           )}
-          <ReasonAction
-            label={t("remove")}
-            onConfirm={(reason) => api(`/clients/${clientId}/payments/${p.id}`, { method: "DELETE", body: { reason } }).then(refresh)}
-          />
+          {(p.method !== "WRITE_OFF" || admin) && (
+            <ReasonAction
+              label={t("remove")}
+              onConfirm={(reason) => api(`/clients/${clientId}/payments/${p.id}`, { method: "DELETE", body: { reason } }).then(refresh)}
+            />
+          )}
         </div>
       )}
       {error && <Notice>{error}</Notice>}
     </li>
+  );
+}
+
+/** Admin: debt written off by a management decision (not money collected). */
+function WriteOff({ clientId, refresh }: { clientId: string; refresh: () => void }) {
+  const { t } = useI18n();
+  const { data: me } = useMe();
+  const { data: account } = useAccount(clientId);
+  const [amount, setAmount] = useState("");
+  const [date, setDate] = useState(today());
+  const [approvedBy, setApprovedBy] = useState("");
+  const [reason, setReason] = useState("");
+  const [file, setFile] = useState<File | null>(null);
+  const save = useMutation({
+    mutationFn: async () => {
+      const fileId = file ? (await uploadFile(file)).id : null;
+      return api(`/clients/${clientId}/write-offs`, { method: "POST", body: { amount: Number(amount), date, approvedBy, reason, fileId } });
+    },
+    onSuccess: () => {
+      setAmount("");
+      setApprovedBy("");
+      setReason("");
+      setFile(null);
+      refresh();
+    },
+  });
+  if (me?.role !== "ADMIN") return null;
+  const balance = account?.balance ?? 0;
+  return (
+    <details>
+      <summary className="cursor-pointer text-sm font-semibold text-danger">− {t("writeOff")}</summary>
+      <form onSubmit={(e) => (e.preventDefault(), save.mutate())} className="mt-3 grid grid-cols-2 gap-2">
+        <p className="col-span-2 text-xs text-muted">{t("writeOffHint")}</p>
+        <div className="flex flex-col gap-1">
+          <Input label={t("amount")} value={amount} onChange={(e) => setAmount(e.target.value)} type="number" step="any" min={0.01} required dir="ltr" />
+          {balance > 0 && (
+            <button type="button" className="self-start text-xs text-brand-700 underline" onClick={() => setAmount(String(balance))}>
+              {t("writeOffAll")}: {formatMoney(balance)}
+            </button>
+          )}
+        </div>
+        <Input label={t("date")} type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
+        <Input label={t("writeOffBy")} value={approvedBy} onChange={(e) => setApprovedBy(e.target.value)} required minLength={2} />
+        <label className="flex flex-col gap-1 text-xs text-muted">
+          {t("approvalFileOptional")} ({t("optional")})
+          <input type="file" accept="application/pdf,image/*" onChange={(e) => setFile(e.target.files?.[0] ?? null)} className="text-sm text-ink" />
+        </label>
+        <div className="col-span-2">
+          <Input label={t("writeOffReason")} value={reason} onChange={(e) => setReason(e.target.value)} required minLength={3} />
+        </div>
+        {save.error && <div className="col-span-2"><Notice>{save.error.message}</Notice></div>}
+        <div className="col-span-2"><Button type="submit" variant="danger" disabled={save.isPending}>{t("writeOff")}</Button></div>
+      </form>
+    </details>
   );
 }
 
@@ -239,6 +307,7 @@ function Payments({ clientId }: { clientId: string }) {
           <div className="col-span-2"><Button type="submit" disabled={add.isPending}>{t("save")}</Button></div>
         </form>
       </details>
+      <WriteOff clientId={clientId} refresh={refresh} />
     </Card>
   );
 }

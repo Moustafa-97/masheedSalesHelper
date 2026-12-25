@@ -72,7 +72,10 @@ export function CreditPanel({ clientId }: { clientId: string }) {
 
       <dl className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <Stat label={t("ordersTotal")}>{formatMoney(a.ordersTotal)}</Stat>
-        <Stat label={t("paid")}>{formatMoney(a.paid)}</Stat>
+        <Stat label={t("paid")}>
+          {formatMoney(a.paid)}
+          {a.writtenOff > 0 && <span className="block text-xs font-normal text-muted">{t("writtenOff")}: {formatMoney(a.writtenOff)}</span>}
+        </Stat>
         <Stat label={t("balance")}>{formatMoney(a.balance)}</Stat>
         <Stat label={t("available")} strong>
           <span className={a.available < 0 ? "text-danger" : undefined}>{formatMoney(a.available)}</span>

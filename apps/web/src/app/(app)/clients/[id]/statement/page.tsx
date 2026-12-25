@@ -25,7 +25,7 @@ export default function StatementPage() {
   const methodName = (d: string) =>
     d
       .split(" · ")
-      .map((x) => (["TRANSFER", "CASH", "CHEQUE", "LC"].includes(x) ? t(`method.${x as "CASH"}`) : x))
+      .map((x) => (["TRANSFER", "CASH", "CHEQUE", "LC", "WRITE_OFF"].includes(x) ? t(`method.${x as "CASH"}`) : x))
       .join(" · ");
 
   return (

@@ -106,6 +106,7 @@ export interface ClientAccount {
   openingBalance: number;
   ordersTotal: number;
   paid: number;
+  writtenOff: number;
   pending: number;
   guarantees: number;
   approvedCredit: number;
@@ -122,7 +123,7 @@ export interface FileMeta {
   size: number;
 }
 
-export type PaymentMethod = "TRANSFER" | "CASH" | "CHEQUE" | "LC";
+export type PaymentMethod = "TRANSFER" | "CASH" | "CHEQUE" | "LC" | "WRITE_OFF";
 
 export interface Payment {
   id: string;
@@ -294,6 +295,8 @@ export interface OrderDetail {
   notes: string | null;
   cancelledAt: string | null;
   cancelReason: string | null;
+  statusForcedAt: string | null;
+  statusForcedReason: string | null;
   clientId: string;
   projectId: string | null;
   client: {

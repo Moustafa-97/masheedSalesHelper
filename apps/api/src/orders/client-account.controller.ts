@@ -4,6 +4,7 @@ import {
   ConflictException,
   Controller,
   Delete,
+  ForbiddenException,
   Get,
   NotFoundException,
   Param,
@@ -30,6 +31,7 @@ import {
   ReasonDto,
   StatementQuery,
   UpdateProjectDto,
+  WriteOffDto,
 } from './orders.dto.js';
 
 export const METHOD_AR: Record<string, string> = {
@@ -37,6 +39,7 @@ export const METHOD_AR: Record<string, string> = {
   CASH: 'نقدي',
   CHEQUE: 'شيك',
   LC: 'اعتماد مستندي LC',
+  WRITE_OFF: 'شطب مديونية',
   EPN: 'سند لأمر إلكتروني',
   LG: 'ضمان بنكي LG',
   NO_GUARANTEE: 'موافقة بدون ضمان',
@@ -168,6 +171,7 @@ export class ClientAccountController {
     }
     await this.ownFile(user, dto.fileId);
     const method = dto.method ?? PaymentMethod.TRANSFER;
+    if (method === PaymentMethod.WRITE_OFF) throw new BadRequestException('A write-off is recorded as a write-off, by an admin');
     const deferred = method === PaymentMethod.CHEQUE || method === PaymentMethod.LC;
     if (deferred && !dto.dueDate) throw new BadRequestException('A cheque or LC needs its date');
     return this.dataSource.getRepository(Payment).save({
@@ -184,6 +188,35 @@ export class ClientAccountController {
       reference: dto.reference?.trim() || null,
       fileId: dto.fileId ?? null,
       notes: dto.notes?.trim() || null,
+      createdById: user.id,
+    });
+  }
+
+  /**
+   * Admin: debt written off by a management decision (a disputed balance the company agreed to drop).
+   * It lowers the balance like a payment, oldest debts first, but isn't money collected: it's left
+   * out of collections and the collection days.
+   */
+  @Post('write-offs')
+  @Roles(Role.ADMIN)
+  async writeOff(
+    @CurrentUser() user: User,
+    @Param('clientId', ParseUUIDPipe) clientId: string,
+    @Body() dto: WriteOffDto,
+  ) {
+    await this.accounts.clientFor(user, clientId);
+    await this.ownFile(user, dto.fileId);
+    return this.dataSource.getRepository(Payment).save({
+      clientId,
+      amount: dto.amount,
+      date: dto.date,
+      method: PaymentMethod.WRITE_OFF,
+      status: PaymentStatus.RECEIVED,
+      collectedDate: dto.date,
+      approvedBy: dto.approvedBy.trim(),
+      approvedAt: dto.date,
+      approvalFileId: dto.fileId ?? null,
+      notes: dto.reason.trim(),
       createdById: user.id,
     });
   }
@@ -254,6 +287,9 @@ export class ClientAccountController {
     const repo = this.dataSource.getRepository(Payment);
     const payment = await repo.findOneBy({ id: paymentId, clientId });
     if (!payment || payment.removedAt) throw new NotFoundException('Payment not found');
+    if (payment.method === PaymentMethod.WRITE_OFF && user.role !== Role.ADMIN) {
+      throw new ForbiddenException('Only an admin can undo a write-off');
+    }
     await repo.update({ id: paymentId }, { removedAt: new Date(), removedReason: dto.reason });
     return { ok: true };
   }

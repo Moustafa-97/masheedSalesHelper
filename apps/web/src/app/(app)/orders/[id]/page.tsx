@@ -134,6 +134,49 @@ function StatusSteps({ order, act, editable }: { order: OrderDetail; act: Return
   );
 }
 
+/** Admin: a status set by hand (old orders without their documents), or back to the automatic rules. */
+function ForceStatus({ order, act }: { order: OrderDetail; act: ReturnType<typeof useOrderAction> }) {
+  const { t } = useI18n();
+  const { data: me } = useMe();
+  const [status, setStatus] = useState<OrderDetail["status"]>(order.status === "CANCELLED" ? "DELIVERED" : order.status);
+  const [reason, setReason] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const admin = me?.role === "ADMIN";
+  const run = (body: { status: OrderDetail["status"] | null; reason: string }) => {
+    setError(null);
+    return act("/force-status", "POST", body)
+      .then(() => setReason(""))
+      .catch((e: Error) => setError(e.message));
+  };
+  return (
+    <>
+      {order.statusForcedAt && (
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge tone="warn">{t("forcedBanner", { reason: order.statusForcedReason ?? "" })}</Badge>
+          {admin && <ReasonAction label={t("releaseStatus")} onConfirm={(r) => run({ status: null, reason: r })} />}
+        </div>
+      )}
+      {admin && (
+        <details>
+          <summary className="cursor-pointer text-sm font-semibold text-brand-700">{t("forceStatus")}</summary>
+          <form
+            onSubmit={(e) => (e.preventDefault(), run({ status, reason }))}
+            className="mt-2 flex flex-wrap items-end gap-2"
+          >
+            <p className="w-full text-xs text-muted">{t("forceStatusHint")}</p>
+            <Select label={t("newStatus")} value={status} onChange={(e) => setStatus(e.target.value as OrderDetail["status"])} className="w-44">
+              {ORDER_FLOW.map((s) => <option key={s} value={s}>{t(`orderStatus.${s}`)}</option>)}
+            </Select>
+            <Input label={t("writeOffReason")} value={reason} onChange={(e) => setReason(e.target.value)} required minLength={3} className="min-w-64 flex-1" />
+            <Button type="submit" variant="secondary">{t("save")}</Button>
+          </form>
+        </details>
+      )}
+      {error && <Notice>{error}</Notice>}
+    </>
+  );
+}
+
 function Checklist({ order }: { order: OrderDetail }) {
   const { t } = useI18n();
   const items = (["fullyDelivered", "hasDeliveryNote", "hasPurchaseInvoice", "hasSalesInvoice"] as const).map((k) => ({
@@ -533,6 +576,8 @@ function describe(type: string, data: Record<string, unknown>, t: (k: MessageKey
   switch (type) {
     case "STATUS":
       return `${t("from")} ${statusName(data.from)} ${t("to")} ${statusName(data.to)}${data.auto ? ` (${t("autoStatus")})` : ""}`;
+    case "STATUS_FORCED":
+      return `${t("from")} ${statusName(data.from)} ${t("to")} ${statusName(data.to)} — ${data.reason}`;
     case "LINE_CHANGED": {
       const changes = Object.entries((data.changes ?? {}) as Record<string, [unknown, unknown]>)
         .map(([k, [a, b]]) => `${t(`field.${k}` as MessageKey)} ${t("from")} ${a ?? "—"} ${t("to")} ${b ?? "—"}`)
@@ -624,6 +669,7 @@ export default function OrderPage() {
         <StatusSteps order={order} act={act} editable={editable} />
         <h3 className="text-xs font-semibold text-muted">{t("checklist")}</h3>
         <Checklist order={order} />
+        {order.status !== "CANCELLED" && <ForceStatus order={order} act={act} />}
       </Section>
 
       <Card className="flex flex-col p-0">

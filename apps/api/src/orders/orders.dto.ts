@@ -118,6 +118,12 @@ export class StatusDto {
   @IsEnum(OrderStatus) status: OrderStatus;
 }
 
+/** Admin: put the order in a status without its documents, or (status null) back to automatic. */
+export class ForceStatusDto {
+  @IsOptional() @IsEnum(OrderStatus) status: OrderStatus | null;
+  @IsString() @MinLength(3) @MaxLength(500) reason: string;
+}
+
 export class ListOrdersQuery {
   /** open: not yet delivered; done: delivered or invoiced; cancelled. */
   @IsOptional() @IsIn(['open', 'done', 'cancelled']) state?: 'open' | 'done' | 'cancelled';
@@ -172,6 +178,15 @@ export class AddPaymentDto {
   @IsOptional() @IsUUID() fileId?: string | null;
   @IsOptional() @IsUUID() orderId?: string | null;
   @IsOptional() @IsString() @MaxLength(2000) notes?: string | null;
+}
+
+/** Admin: debt written off by a management decision. */
+export class WriteOffDto {
+  @IsNumber(price) @Min(0.01) amount: number;
+  @IsDateString({ strict: true }) date: string;
+  @IsString() @MinLength(2) @MaxLength(120) approvedBy: string;
+  @IsString() @MinLength(3) @MaxLength(2000) reason: string;
+  @IsOptional() @IsUUID() fileId?: string | null;
 }
 
 /* ---------- Guarantees ---------- */

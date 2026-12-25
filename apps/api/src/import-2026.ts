@@ -361,6 +361,10 @@ async function write(
     }
   }
 
+  const [{ exists: forcedColumn }] = await m.query(
+    `SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'orders' AND column_name = 'statusForcedAt') AS exists`,
+  );
+
   /* Projects: one per client and name (spellings that differ only in capitals are the same project) */
   const projectId = new Map<string, string>();
   for (const [key, id] of mergeInto) {
@@ -398,6 +402,14 @@ async function write(
         o.notes,
       ],
     );
+    // The sheet's statuses come without their documents: they stay as imported (once the server
+    // has the column; before that, its update marks imported orders the same way).
+    if (forcedColumn && o.status !== 'IN_TRANSIT') {
+      await m.query(
+        `UPDATE orders SET "statusForcedAt" = now(), "statusForcedReason" = 'Imported from the 2026 sheet' WHERE id = $1`,
+        [order.id],
+      );
+    }
     const lineIds: string[] = [];
     for (const [i, l] of o.lines.entries()) {
       const [line] = await m.query(

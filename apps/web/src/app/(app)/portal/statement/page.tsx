@@ -53,7 +53,7 @@ export default function PortalStatementPage() {
                 <tr key={i}>
                   <td className="px-3 py-2"><bdi>{e.date}</bdi></td>
                   <td className="px-3 py-2"><bdi>{e.reference}</bdi></td>
-                  <td className="px-3 py-2">{e.type === "ORDER" ? t("order") : t("payment")}{e.description && ` · ${e.description}`}</td>
+                  <td className="px-3 py-2">{e.type === "ORDER" ? t("order") : e.description.startsWith("WRITE_OFF") ? t("method.WRITE_OFF") : t("payment")}{e.description && !e.description.startsWith("WRITE_OFF") && ` · ${e.description.split(" · ").map((x) => (["TRANSFER", "CASH", "CHEQUE", "LC"].includes(x) ? t(`method.${x as "CASH"}`) : x)).join(" · ")}`}</td>
                   <td className="px-3 py-2 text-end"><bdi>{e.debit ? formatMoney(e.debit) : ""}</bdi></td>
                   <td className="px-3 py-2 text-end"><bdi>{e.credit ? formatMoney(e.credit) : ""}</bdi></td>
                   <td className="px-3 py-2 text-end"><bdi>{formatMoney(e.balance)}</bdi></td>
