@@ -127,6 +127,48 @@ function ProductName({ v, isAdmin }: { v: Variant; isAdmin: boolean }) {
   );
 }
 
+/** The item's size (diameter, gauge…), shown everywhere next to its name; admins can change it. */
+function SpecEdit({ v, isAdmin }: { v: Variant; isAdmin: boolean }) {
+  const { t } = useI18n();
+  const [editing, setEditing] = useState(false);
+  const [spec, setSpec] = useState(v.spec);
+  const save = useSave<{ spec: string }>(`/variants/${v.id}`, "PATCH");
+  if (editing) {
+    return (
+      <form
+        className="flex flex-wrap items-center gap-1"
+        onSubmit={(e) => {
+          e.preventDefault();
+          save.mutate({ spec: spec.trim() }, { onSuccess: () => setEditing(false) });
+        }}
+      >
+        <input
+          aria-label={t("spec")}
+          value={spec}
+          onChange={(e) => setSpec(e.target.value)}
+          placeholder={t("specPlaceholder")}
+          className="min-h-8 w-32 rounded-lg border border-line px-2 text-ink"
+          autoFocus
+        />
+        <Button type="submit" variant="secondary" className="min-h-8" disabled={save.isPending}>{t("save")}</Button>
+        <Button type="button" variant="ghost" className="min-h-8" onClick={() => (setEditing(false), setSpec(v.spec))}>{t("cancel")}</Button>
+        {save.error && <span className="w-full text-danger">{save.error.message}</span>}
+      </form>
+    );
+  }
+  if (!isAdmin) return v.spec ? <span className="font-semibold text-ink">{v.spec}</span> : null;
+  return (
+    <button
+      type="button"
+      onClick={() => setEditing(true)}
+      className="rounded-lg px-1 font-semibold text-ink hover:bg-brand-50 hover:text-brand-700"
+      title={t("editSpec")}
+    >
+      {v.spec ? `${v.spec} ✎` : `+ ${t("spec")}`}
+    </button>
+  );
+}
+
 function MinQty({ v, isAdmin }: { v: Variant; isAdmin: boolean }) {
   const { t } = useI18n();
   const [value, setValue] = useState(v.minQty === null ? "" : String(v.minQty));
@@ -171,7 +213,7 @@ function ItemRow({ v, zone, isAdmin }: { v: Variant; zone: string; isAdmin: bool
         <ProductName v={v} isAdmin={isAdmin} />
         <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted">
           <Badge tone="info">{v.brand?.name ?? t("noBrand")}</Badge>
-          {v.spec && <span>{v.spec}</span>}
+          <SpecEdit v={v} isAdmin={isAdmin} />
           {v.erpName && v.erpName !== v.product.name && (
             <span className="truncate" dir="ltr" title={`${t("erpName")}: ${v.erpName}`}>{v.erpName}</span>
           )}

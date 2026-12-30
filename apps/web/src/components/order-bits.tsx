@@ -280,7 +280,7 @@ export function ItemPicker({
       >
         <option value="">{`${t("chooseItem")} (${options.length})`}</option>
         {selected && !options.includes(selected) && (
-          <option value={selected.id}>{`${selected.product.name} — ${selected.brand?.name ?? ""}`}</option>
+          <option value={selected.id}>{label(selected)}</option>
         )}
         {options.map((v) => (
           <option key={v.id} value={v.id}>
