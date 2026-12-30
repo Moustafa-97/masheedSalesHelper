@@ -62,7 +62,7 @@ function LineEditor({
     const first = line.variantIds.length === 0;
     update({
       variantIds: [...line.variantIds, v.id],
-      ...(first && !line.name && { name: [v.product.name, v.brand?.name].filter(Boolean).join(" — ") }),
+      ...(first && !line.name && { name: [v.product.name, v.spec, v.brand?.name].filter(Boolean).join(" — ") }),
       ...(first && { unit: v.unit }),
     });
     setPick("");
@@ -101,7 +101,7 @@ function LineEditor({
           const v = byId.get(id);
           return (
             <span key={id} className="inline-flex items-center gap-1 rounded-lg bg-brand-50 px-2 py-1 text-brand-800">
-              {v ? [v.product.name, v.brand?.name].filter(Boolean).join(" — ") : id.slice(0, 8)}
+              {v ? [v.product.name, v.spec, v.brand?.name].filter(Boolean).join(" — ") : id.slice(0, 8)}
               <button type="button" aria-label={t("remove")} onClick={() => update({ variantIds: line.variantIds.filter((x) => x !== id) })}>✕</button>
             </span>
           );

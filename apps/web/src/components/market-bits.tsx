@@ -161,7 +161,7 @@ export function LinkedItems({
           const v = byId.get(id);
           return (
             <span key={id} className="inline-flex items-center gap-1 rounded-lg bg-brand-50 px-2 py-1 text-brand-800">
-              {v ? [v.product.name, v.brand?.name].filter(Boolean).join(" — ") : id.slice(0, 8)}
+              {v ? [v.product.name, v.spec, v.brand?.name].filter(Boolean).join(" — ") : id.slice(0, 8)}
               <button type="button" aria-label={t("remove")} onClick={() => onChange(variantIds.filter((x) => x !== id))}>✕</button>
             </span>
           );
@@ -183,4 +183,4 @@ export function LinkedItems({
   );
 }
 
-export const itemName = (v: Variant) => [v.product.name, v.brand?.name].filter(Boolean).join(" — ");
+export const itemName = (v: Variant) => [v.product.name, v.spec, v.brand?.name].filter(Boolean).join(" — ");

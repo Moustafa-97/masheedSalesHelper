@@ -192,7 +192,10 @@ function NewOrderForm() {
                 <li key={l.key} className="flex flex-col gap-2 px-4 py-3">
                   <div className="flex items-start justify-between gap-2">
                     <div>
-                      <div className="font-semibold">{l.variant.product.name}</div>
+                      <div className="font-semibold">
+                        {l.variant.product.name}
+                        {l.variant.spec && <span className="ms-2 rounded-md bg-brand-50 px-1.5 text-brand-800">{l.variant.spec}</span>}
+                      </div>
                       <div className="text-xs text-muted">{l.variant.brand?.name}</div>
                     </div>
                     <Button type="button" variant="ghost" onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))}>
