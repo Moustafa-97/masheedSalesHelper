@@ -5,8 +5,9 @@ import { useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { api } from "@/lib/api";
 import { categoryName, DEFAULT_ZONE, zoneName, zonesOf } from "@/lib/catalogue";
 import { useI18n } from "@/lib/i18n";
+import { similarity } from "@/lib/fuzzy";
 import { statusTone } from "@/lib/orders";
-import type { ClientProject, OrderStatus, Variant } from "@/lib/types";
+import type { ClientProject, OrderStatus, Unit, Variant } from "@/lib/types";
 import { Badge, Button, Input, Notice, Select, Textarea } from "./ui";
 
 export function StatusBadge({ status }: { status: OrderStatus }) {
@@ -125,6 +126,98 @@ export function ProjectForm({
   );
 }
 
+const UNITS: Unit[] = ["TON", "BAG", "PIECE", "M3", "M2", "KG", "METER", "GALLON", "TRAILER"];
+const label = (v: Variant) => [v.product.name, v.spec, v.brand?.name].filter(Boolean).join(" — ");
+
+/**
+ * An item that isn't in the list, typed in an order or quotation: first the closest items already in
+ * the catalogue, to pick if it's one of them; otherwise it's added under the brand "Others" with the
+ * category and unit chosen here.
+ */
+function AddTypedItem({
+  typed,
+  variants,
+  onPicked,
+  onClose,
+}: {
+  typed: string;
+  variants: Variant[];
+  onPicked: (variantId: string) => void;
+  onClose: () => void;
+}) {
+  const { t, locale } = useI18n();
+  const qc = useQueryClient();
+  const [name, setName] = useState(typed.trim());
+  const [spec, setSpec] = useState("");
+  const [category, setCategory] = useState("");
+  const [unit, setUnit] = useState<Unit | "">("");
+  const categories = useMemo(() => [...new Set(variants.map((v) => v.product.category))].sort(), [variants]);
+  const similar = useMemo(
+    () =>
+      variants
+        .map((v) => ({ v, score: similarity(`${name} ${spec}`, `${v.product.name} ${v.product.nameEn ?? ""} ${v.spec} ${v.erpName ?? ""} ${v.brand?.name ?? ""}`) }))
+        .filter((x) => x.score >= 0.45)
+        .sort((a, b) => b.score - a.score)
+        .slice(0, 6),
+    [variants, name, spec],
+  );
+  const add = useMutation({
+    mutationFn: () => api<Variant & { created: boolean }>("/variants/quick", { method: "POST", body: { name, spec, category, unit } }),
+    onSuccess: async (v) => {
+      await qc.invalidateQueries({ queryKey: ["variants"] });
+      onPicked(v.id);
+    },
+  });
+
+  return (
+    <div
+      className="col-span-2 flex flex-col gap-3 rounded-xl border border-line bg-canvas p-3 lg:col-span-4"
+      // Enter here mustn't submit the order or quotation around it.
+      onKeyDown={(e) => e.key === "Enter" && e.target instanceof HTMLInputElement && e.preventDefault()}
+    >
+      {similar.length > 0 && (
+        <div className="flex flex-col gap-1">
+          <p className="text-sm font-semibold">{t("isItOneOfThese")}</p>
+          {similar.map(({ v }) => (
+            <button
+              key={v.id}
+              type="button"
+              onClick={() => onPicked(v.id)}
+              className="flex min-h-10 items-center justify-between gap-2 rounded-lg bg-surface px-3 text-start text-sm hover:bg-brand-50"
+            >
+              <span>{label(v)}</span>
+              <span className="text-xs font-semibold text-brand-700">{t("yesThisOne")}</span>
+            </button>
+          ))}
+        </div>
+      )}
+      {/* Not a <form>: the picker sits inside the order or quotation form. */}
+      <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+        <p className="col-span-2 text-sm font-semibold lg:col-span-4">
+          {similar.length ? t("noItsNew") : t("newItem")} · <span className="font-normal text-muted">{t("brand")}: Others</span>
+        </p>
+        <Input label={t("itemName")} value={name} onChange={(e) => setName(e.target.value)} className="col-span-2" />
+        <Input label={t("sizeOptional")} value={spec} onChange={(e) => setSpec(e.target.value)} />
+        <Select label={t("unit")} value={unit} onChange={(e) => setUnit(e.target.value as Unit)}>
+          <option value="">—</option>
+          {UNITS.map((u) => <option key={u} value={u}>{t(`unit.${u}`)}</option>)}
+        </Select>
+        <Select label={t("category")} value={category} onChange={(e) => setCategory(e.target.value)} className="col-span-2">
+          <option value="">{t("chooseCategory")}</option>
+          {categories.map((c) => <option key={c} value={c}>{categoryName(c, locale)}</option>)}
+        </Select>
+        <div className="col-span-2 flex items-end gap-2">
+          <Button type="button" disabled={add.isPending || name.trim().length < 2 || !unit || !category} onClick={() => add.mutate()}>
+            {t("addItem")}
+          </Button>
+          <Button type="button" variant="ghost" onClick={onClose}>{t("cancel")}</Button>
+        </div>
+        {add.error && <div className="col-span-2 lg:col-span-4"><Notice>{add.error.message}</Notice></div>}
+      </div>
+    </div>
+  );
+}
+
 /** Region → category → brand → item, with search; the same filters as the products page. */
 export function ItemPicker({
   variants,
@@ -144,6 +237,7 @@ export function ItemPicker({
   const [category, setCategory] = useState("");
   const [brand, setBrand] = useState("");
   const [q, setQ] = useState("");
+  const [adding, setAdding] = useState(false);
   const activeZone = zone ?? (zones.includes(DEFAULT_ZONE) ? DEFAULT_ZONE : "");
 
   const inZone = variants.filter((v) => !activeZone || !v.zones.length || v.zones.some((z) => z.zone === activeZone));
@@ -190,10 +284,29 @@ export function ItemPicker({
         )}
         {options.map((v) => (
           <option key={v.id} value={v.id}>
-            {[v.product.name, v.spec, v.brand?.name].filter(Boolean).join(" — ")}
+            {label(v)}
           </option>
         ))}
       </Select>
+      {!adding && q.trim().length >= 2 && (
+        <button type="button" onClick={() => setAdding(true)} className="col-span-2 justify-self-start text-sm font-semibold text-brand-700 underline lg:col-span-4">
+          {t("notInList", { name: q.trim() })}
+        </button>
+      )}
+      {adding && (
+        <AddTypedItem
+          typed={q}
+          variants={variants}
+          onClose={() => setAdding(false)}
+          onPicked={(id) => {
+            setAdding(false);
+            setQ("");
+            setCategory("");
+            setBrand("");
+            onChange(id);
+          }}
+        />
+      )}
     </div>
   );
 }

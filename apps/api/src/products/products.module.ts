@@ -27,6 +27,7 @@ import {
   IsUUID,
   MaxLength,
   Min,
+  MinLength,
 } from 'class-validator';
 import { DataSource, In, IsNull, Not, Repository } from 'typeorm';
 import { Roles } from '../common/auth.decorators.js';
@@ -60,6 +61,17 @@ export class CreateVariantDto {
   @IsOptional() @IsNumber({ maxDecimalPlaces: 3 }) @Min(0) minQty?: number | null;
   @IsOptional() @IsString() @MaxLength(120) supplierName?: string;
 }
+
+/** An item typed while adding an order or quotation, not in the catalogue yet. */
+export class QuickVariantDto {
+  @IsString() @MinLength(2) @MaxLength(120) name: string;
+  @IsString() @MinLength(2) @MaxLength(40) category: string;
+  @IsEnum(Unit) unit: Unit;
+  @IsOptional() @IsString() @MaxLength(60) spec?: string;
+}
+
+/** Brand of the items added from an order or quotation (an admin can move them to the right brand later). */
+export const OTHERS_BRAND = 'Others';
 
 export class UpdateVariantDto {
   @IsOptional() @IsString() @MaxLength(60) spec?: string;
@@ -274,6 +286,24 @@ export class ProductsService {
     }
   }
 
+  /**
+   * Adds a typed item under the "Others" brand: reuses the product if one has this name (any case),
+   * and the item itself if it's already there, so typing it twice doesn't make two.
+   */
+  async quickVariant(dto: QuickVariantDto) {
+    const name = dto.name.trim().replace(/\s+/g, ' ');
+    const spec = dto.spec?.trim() ?? '';
+    return this.variants.manager.transaction(async (m) => {
+      let brand = await m.getRepository(Brand).createQueryBuilder('b').where('lower(b.name) = lower(:n)', { n: OTHERS_BRAND }).getOne();
+      brand ??= await m.getRepository(Brand).save({ name: OTHERS_BRAND, nameEn: OTHERS_BRAND });
+      let product = await m.getRepository(Product).createQueryBuilder('p').where('lower(p.name) = lower(:n)', { n: name }).getOne();
+      product ??= await m.getRepository(Product).save({ name, nameEn: null, category: dto.category.trim() });
+      const existing = await m.getRepository(ProductVariant).findOneBy({ productId: product.id, brandId: brand.id, spec });
+      const id = existing?.id ?? (await m.getRepository(ProductVariant).save({ productId: product.id, brandId: brand.id, spec, unit: dto.unit })).id;
+      return { id, created: !existing };
+    }).then(async ({ id, created }) => ({ ...(await this.getVariant(id)), created }));
+  }
+
   async updateVariant(id: string, dto: UpdateVariantDto) {
     const result = await this.variants.update({ id }, dto);
     if (!result.affected) throw new NotFoundException('Variant not found');
@@ -336,6 +366,13 @@ export class ProductsController {
   @Roles(Role.ADMIN)
   createVariant(@Body() dto: CreateVariantDto) {
     return this.products.createVariant(dto);
+  }
+
+  /** Salespeople and admins: an item typed in an order or quotation, added under "Others". */
+  @Post('variants/quick')
+  @Roles(Role.ADMIN, Role.REP)
+  quickVariant(@Body() dto: QuickVariantDto) {
+    return this.products.quickVariant(dto);
   }
 
   @Patch('variants/:id')
